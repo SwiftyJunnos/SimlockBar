@@ -1,0 +1,8 @@
+.DS_Store
+.build/
+.swiftpm/
+build/
+
+# Captures of the live state contain real session titles and host names.
+# Publish only sample captures, from docs/images/.
+screenshots/

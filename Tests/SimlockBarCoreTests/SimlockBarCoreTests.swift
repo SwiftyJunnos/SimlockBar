@@ -1,0 +1,309 @@
+import Foundation
+import SQLite3
+import XCTest
+@testable import SimlockBarCore
+
+final class SimlockBarCoreTests: XCTestCase {
+    func testGatewayNormalizationMergesAndDeduplicatesQueuesAndResolvesTitles() throws {
+        let json = """
+        {
+          "daemon": { "health": "running", "mode": "gateway", "version": "0.12.0" },
+          "waiting": [
+            {
+              "id": "req_worker_dup",
+              "requesterId": "claude-code:00000000-0000-4000-8000-000000000002",
+              "spec": { "platform": "ios", "model": "iPhone 17 Pro" },
+              "createdAt": 1797943084000,
+              "stage": "queued",
+              "queuePosition": 1,
+              "reason": "global-running-limit",
+              "workerId": "w1"
+            },
+            {
+              "id": "req_fleet_only",
+              "requesterId": "claude-code:fleet-session-1",
+              "spec": { "platform": "android", "model": "Pixel 9" },
+              "createdAt": 1797943200000,
+              "stage": "queued",
+              "queuePosition": 2,
+              "reason": "memory-pressure"
+            }
+          ],
+          "workers": [
+            {
+              "id": "w1",
+              "label": "Sample MacBook Air",
+              "connection": "connected",
+              "drained": false,
+              "version": "0.12.0",
+              "capacity": {
+                "global": { "running": 2, "maxRunning": 2 },
+                "ios": { "running": 2, "maxRunning": 4 },
+                "android": { "running": 0, "maxRunning": 2 },
+                "memoryPressure": { "step": "warming-paused" }
+              },
+              "load": {
+                "cpu": { "busyPercent": 73.2, "cores": 8 },
+                "memory": { "totalBytes": 17179869184, "availableBytes": 5368709120, "pressure": "warn" }
+              },
+              "devices": [
+                {
+                  "id": "dev_1",
+                  "spec": { "platform": "ios", "model": "iPhone 17", "osVersion": "27.0" },
+                  "state": "leased",
+                  "mode": "full"
+                }
+              ],
+              "leases": [
+                {
+                  "id": "lse_1",
+                  "deviceId": "dev_1",
+                  "requesterId": "claude-code:00000000-0000-4000-8000-000000000001",
+                  "grantedAt": 1797939069000,
+                  "ttlDeadline": 1797944771000,
+                  "label": "checkout accessibility tests"
+                }
+              ],
+              "waiting": [
+                {
+                  "id": "req_worker_dup",
+                  "requesterId": "claude-code:00000000-0000-4000-8000-000000000002",
+                  "spec": { "platform": "ios", "model": "iPhone 17 Pro" },
+                  "createdAt": 1797943084000,
+                  "stage": "queued",
+                  "queuePosition": 1,
+                  "reason": "global-running-limit"
+                }
+              ]
+            },
+            {
+              "id": "w2",
+              "label": "Sample MacBook Pro",
+              "connection": "connected",
+              "drained": false,
+              "version": "0.12.0",
+              "capacity": {
+                "global": { "running": 1, "maxRunning": 4 }
+              },
+              "devices": [],
+              "leases": [],
+              "waiting": []
+            }
+          ]
+        }
+        """
+
+        let payload = try JSONDecoder().decode(SimlockStatusPayload.self, from: Data(json.utf8))
+        let resolver = MapBackedTitleResolver(
+            t3Titles: [
+                "00000000-0000-4000-8000-000000000001": T3ThreadLookupResult(threadId: "t1", title: "결제 화면 접근성 개선"),
+                "00000000-0000-4000-8000-000000000002": T3ThreadLookupResult(threadId: "t2", title: "프로필 편집 화면"),
+            ]
+        )
+
+        let result = StatusNormalizer.normalize(payload: payload, target: .defaultLocal, resolver: resolver)
+        guard case .online(let machines, let gatewayQueue, let mode) = result else {
+            return XCTFail("Expected online result")
+        }
+
+        XCTAssertEqual(mode, "gateway")
+        XCTAssertEqual(machines.count, 2)
+        XCTAssertEqual(machines[0].shortName, "Air")
+        XCTAssertEqual(machines[1].shortName, "Pro")
+        XCTAssertEqual(machines[0].capacity.running, 2)
+        XCTAssertEqual(machines[0].capacity.maxRunning, 2)
+        XCTAssertTrue(machines[0].load?.hasPressureWarning == true)
+
+        XCTAssertEqual(machines[0].leases.count, 1)
+        XCTAssertEqual(machines[0].leases[0].session.displayTitle, "결제 화면 접근성 개선")
+        XCTAssertEqual(machines[0].leases[0].secondaryLabel, "checkout accessibility tests")
+        XCTAssertEqual(machines[0].leases[0].deviceModel, "iPhone 17")
+        XCTAssertEqual(machines[0].leases[0].osVersion, "27.0")
+        XCTAssertEqual(machines[0].leases[0].mode, "full")
+
+        // Deduplicated: `req_worker_dup` appears on worker 0 only, not repeated in gatewayQueue.
+        XCTAssertEqual(machines[0].queue.count, 1)
+        XCTAssertEqual(machines[0].queue[0].session.displayTitle, "프로필 편집 화면")
+        XCTAssertEqual(machines[0].queue[0].localizedReason, "전역 실행 한도")
+
+        XCTAssertEqual(gatewayQueue.count, 1)
+        XCTAssertEqual(gatewayQueue[0].id, "req_fleet_only")
+        XCTAssertEqual(gatewayQueue[0].localizedReason, "메모리 압박")
+
+        let snapshot = MonitorSnapshot(
+            targets: [TargetStatus(id: "local", name: "이 Mac", shortName: "Air", kind: .localAuto, result: result)],
+            updatedAt: Date()
+        )
+        XCTAssertEqual(snapshot.totalRunning, 3)
+        XCTAssertEqual(snapshot.totalMaxRunning, 6)
+        XCTAssertEqual(snapshot.totalQueued, 2)
+        XCTAssertEqual(MenuBarFormatter.format(snapshot: snapshot), "Air 2/2 · Pro 1/4 · Q2")
+    }
+
+    func testT3SQLiteAndClaudeTranscriptResolutionPriority() throws {
+        let tmpDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("simlockbar-test-\(UUID().uuidString)", isDirectory: true)
+        try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: tmpDir) }
+
+        // 1. Create a real SQLite DB matching T3 statev2.sqlite tables.
+        let dbPath = tmpDir.appendingPathComponent("statev2.sqlite").path
+        var db: OpaquePointer?
+        XCTAssertEqual(sqlite3_open(dbPath, &db), SQLITE_OK)
+        defer { sqlite3_close(db) }
+
+        let setupSQL = """
+        CREATE TABLE orchestration_v2_projection_threads (
+            thread_id TEXT PRIMARY KEY,
+            title TEXT NOT NULL
+        );
+        CREATE TABLE orchestration_v2_projection_provider_threads (
+            provider_thread_id TEXT PRIMARY KEY,
+            thread_id TEXT,
+            updated_at TEXT NOT NULL,
+            payload_json TEXT NOT NULL
+        );
+        INSERT INTO orchestration_v2_projection_threads (thread_id, title)
+            VALUES ('thr-1', '검색 결과 정렬 버그');
+        INSERT INTO orchestration_v2_projection_provider_threads (provider_thread_id, thread_id, updated_at, payload_json)
+            VALUES ('pt-1', 'thr-1', '2026-12-22T12:00:00Z', '{"nativeThreadRef":{"nativeId":"sess-t3-123"}}');
+        """
+        XCTAssertEqual(sqlite3_exec(db, setupSQL, nil, nil, nil), SQLITE_OK)
+
+        // 2. Create a Claude transcript JSONL fallback fixture.
+        let claudeProjDir = tmpDir.appendingPathComponent("claude-projects/-Users-test-proj", isDirectory: true)
+        try FileManager.default.createDirectory(at: claudeProjDir, withIntermediateDirectories: true)
+        let jsonl = """
+        {"type":"user","message":{"role":"user","content":"Fix login screen layout"}}
+        {"type":"custom-title","customTitle":"로그인 화면 레이아웃 수정"}
+        """
+        try jsonl.write(
+            to: claudeProjDir.appendingPathComponent("sess-claude-456.jsonl"),
+            atomically: true,
+            encoding: .utf8
+        )
+
+        let resolver = MapBackedTitleResolver.build(
+            forRequesterIds: [
+                "claude-code:sess-t3-123",
+                "claude-code:sess-claude-456",
+                "claude-code:sess-label-only",
+                "codex:12345678-aaaa-bbbb",
+            ],
+            t3DatabasePath: dbPath,
+            claudeProjectsPath: tmpDir.appendingPathComponent("claude-projects").path
+        )
+
+        let r1 = resolver.resolve(requesterId: "claude-code:sess-t3-123", label: "some-label")
+        XCTAssertEqual(r1.source, .t3Thread)
+        XCTAssertEqual(r1.displayTitle, "검색 결과 정렬 버그")
+        XCTAssertEqual(r1.threadId, "thr-1")
+
+        let r2 = resolver.resolve(requesterId: "claude-code:sess-claude-456", label: "fallback-label")
+        XCTAssertEqual(r2.source, .claudeSession)
+        XCTAssertEqual(r2.displayTitle, "로그인 화면 레이아웃 수정")
+
+        let r3 = resolver.resolve(requesterId: "claude-code:sess-label-only", label: "e2e checkout")
+        XCTAssertEqual(r3.source, .label)
+        XCTAssertEqual(r3.displayTitle, "e2e checkout")
+
+        let r4 = resolver.resolve(requesterId: "codex:12345678-aaaa-bbbb", label: nil)
+        XCTAssertEqual(r4.source, .requesterId)
+        XCTAssertEqual(r4.displayTitle, "codex:12345678")
+    }
+
+    func testDurationAndMenuBarFormatting() {
+        let now = Date(timeIntervalSince1970: 10_000)
+        XCTAssertEqual(DurationFormatter.formatElapsed(from: now.addingTimeInterval(-42), to: now), "42초")
+        XCTAssertEqual(DurationFormatter.formatElapsed(from: now.addingTimeInterval(-845), to: now), "14분")
+        XCTAssertEqual(DurationFormatter.formatElapsed(from: now.addingTimeInterval(-5100), to: now), "1시간 25분")
+        XCTAssertEqual(DurationFormatter.formatRemaining(until: now.addingTimeInterval(720), from: now), "12분")
+        XCTAssertEqual(DurationFormatter.formatRemaining(until: now.addingTimeInterval(-5), from: now), "만료 임박")
+
+        // Single machine formatting
+        let singleNode = MachineNode(
+            id: "m1", targetId: "local", name: "Sample MacBook Air", shortName: "Air",
+            connection: .connected, drained: false, version: "0.12.0",
+            capacity: CapacitySummary(running: 2, maxRunning: 2),
+            load: nil, leases: [], queue: []
+        )
+        let singleSnap = MonitorSnapshot(
+            targets: [TargetStatus(id: "local", name: "이 Mac", shortName: "Air", kind: .localAuto, result: .online(machines: [singleNode], gatewayQueue: [], daemonMode: "worker"))],
+            updatedAt: now
+        )
+        XCTAssertEqual(MenuBarFormatter.format(snapshot: singleSnap), "2/2")
+
+        // 4+ machines formatting aggregates cleanly
+        let fourNodes = (1...4).map { i in
+            MachineNode(
+                id: "m\(i)", targetId: "local", name: "Worker \(i)", shortName: "W\(i)",
+                connection: .connected, drained: false, version: "0.12.0",
+                capacity: CapacitySummary(running: 1, maxRunning: 2),
+                load: nil, leases: [], queue: []
+            )
+        }
+        let fourSnap = MonitorSnapshot(
+            targets: [TargetStatus(id: "local", name: "Fleet", shortName: "Fleet", kind: .localGateway, result: .online(machines: fourNodes, gatewayQueue: [], daemonMode: "gateway"))],
+            updatedAt: now
+        )
+        XCTAssertEqual(MenuBarFormatter.format(snapshot: fourSnap), "4/8 (4대)")
+    }
+
+    func testLeaseExpiryNoticeAppearsOnlyNearDeadline() {
+        let now = Date(timeIntervalSince1970: 10_000)
+        func notice(remaining: TimeInterval?) -> String? {
+            LeaseInfo(
+                id: "lse", deviceId: "dev", platform: "ios", deviceModel: "iPhone 17",
+                osVersion: "27.0", mode: "slim", label: nil,
+                session: ResolvedSession(displayTitle: "t", source: .t3Thread, requesterId: "claude-code:x"),
+                grantedAt: now.addingTimeInterval(-600),
+                ttlDeadline: remaining.map { now.addingTimeInterval($0) },
+                lastUsedAt: nil
+            ).expiryNotice(at: now)
+        }
+
+        XCTAssertNil(notice(remaining: nil))
+        XCTAssertNil(notice(remaining: 14 * 60))
+        XCTAssertEqual(notice(remaining: 3 * 60), "3분 후 만료")
+        XCTAssertEqual(notice(remaining: 20), "20초 후 만료")
+        XCTAssertEqual(notice(remaining: -1), "만료 임박")
+    }
+
+    func testConfigStoreCreatesStarterAndSavesRoundTripWithSecurePermissions() throws {
+        let tmpDir = FileManager.default.temporaryDirectory
+            .appendingPathComponent("simlockbar-cfg-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tmpDir) }
+        let configURL = tmpDir.appendingPathComponent("config.json")
+
+        let first = ConfigStore.loadOrCreate(at: configURL)
+        XCTAssertNil(first.warning)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: configURL.path))
+        XCTAssertEqual(first.config.targets.count, 1)
+
+        var updated = first.config
+        updated.pollIntervalSeconds = 10
+        updated.targets.append(
+            TargetConfig(
+                id: "mbp",
+                name: "MacBook Pro",
+                shortName: "Pro",
+                kind: .http,
+                enabled: true,
+                url: "http://192.0.2.10:4700",
+                token: "slk_test_token"
+            )
+        )
+        try ConfigStore.save(updated, to: configURL)
+
+        let attrs = try FileManager.default.attributesOfItem(atPath: configURL.path)
+        let perms = (attrs[.posixPermissions] as? NSNumber)?.intValue
+        XCTAssertEqual(perms, 0o600)
+
+        let reloaded = ConfigStore.loadOrCreate(at: configURL)
+        XCTAssertNil(reloaded.warning)
+        XCTAssertEqual(reloaded.config.pollIntervalSeconds, 10)
+        XCTAssertEqual(reloaded.config.targets.count, 2)
+        XCTAssertEqual(reloaded.config.targets[1].shortName, "Pro")
+        XCTAssertEqual(reloaded.config.targets[1].resolvedToken(), "slk_test_token")
+    }
+}

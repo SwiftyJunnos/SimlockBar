@@ -1,0 +1,528 @@
+import AppKit
+import SimlockBarCore
+import SwiftUI
+
+struct MenuBarLabelView: View {
+    @ObservedObject var viewModel: MonitorViewModel
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: viewModel.menuBarSymbolName)
+            Text(viewModel.menuBarTitle)
+                .monospacedDigit()
+        }
+    }
+}
+
+private enum PopoverMetrics {
+    static let width: CGFloat = 340
+    static let maxContentHeight: CGFloat = 520
+    static let margin: CGFloat = 14
+    /// Rows extend past the text margin so that their hover background does not shift the text.
+    static let rowInset: CGFloat = 8
+}
+
+struct PopoverContentView: View {
+    @ObservedObject var viewModel: MonitorViewModel
+    @Environment(\.openWindow) private var openWindow
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if let warning = viewModel.configWarning {
+                configWarningView(warning)
+                Divider()
+            }
+
+            // Short content sets the window height. Long content scrolls.
+            ViewThatFits(in: .vertical) {
+                contentView
+                ScrollView { contentView }
+            }
+            .frame(maxHeight: PopoverMetrics.maxContentHeight)
+
+            Divider()
+            footerView
+        }
+        .frame(width: PopoverMetrics.width)
+        .onAppear { viewModel.setPopoverVisible(true) }
+        .onDisappear { viewModel.setPopoverVisible(false) }
+    }
+
+    @ViewBuilder
+    private var contentView: some View {
+        if let snapshot = viewModel.snapshot {
+            if snapshot.targets.isEmpty {
+                emptyTargetsView
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(Array(snapshot.targets.enumerated()), id: \.element.id) { index, target in
+                        if index > 0 { sectionDivider }
+                        targetSections(target)
+                    }
+                }
+            }
+        } else {
+            ProgressView()
+                .controlSize(.small)
+                .frame(maxWidth: .infinity)
+                .padding(.vertical, 40)
+                .accessibilityLabel("Simlock 상태를 불러오는 중")
+        }
+    }
+
+    @ViewBuilder
+    private func targetSections(_ target: TargetStatus) -> some View {
+        switch target.result {
+        case .online(let machines, let gatewayQueue, _):
+            if machines.isEmpty {
+                UnavailableSection(
+                    title: target.name,
+                    status: "워커 없음",
+                    detail: "Gateway에 연결된 Simlock 워커가 없습니다."
+                )
+            }
+
+            ForEach(Array(machines.enumerated()), id: \.element.id) { index, machine in
+                if index > 0 { sectionDivider }
+                MachineSection(
+                    machine: machine,
+                    now: viewModel.now,
+                    copiedItemID: viewModel.copiedItemID,
+                    onCopy: viewModel.copyToClipboard
+                )
+            }
+
+            if !gatewayQueue.isEmpty {
+                sectionDivider
+                QueueList(
+                    title: "배정할 기기를 찾는 중 \(gatewayQueue.count)",
+                    queue: gatewayQueue,
+                    now: viewModel.now,
+                    copiedItemID: viewModel.copiedItemID,
+                    onCopy: viewModel.copyToClipboard
+                )
+                .padding(PopoverMetrics.margin)
+            }
+
+        case .offline(let message):
+            UnavailableSection(title: target.name, status: "연결 안 됨", detail: message)
+        }
+    }
+
+    private var sectionDivider: some View {
+        Divider().padding(.horizontal, PopoverMetrics.margin)
+    }
+
+    private var emptyTargetsView: some View {
+        VStack(spacing: 4) {
+            Text("모니터링하는 기기가 없습니다")
+                .font(.headline)
+            Text("설정에서 기기를 추가하거나 켜세요.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+            Button("설정 열기", action: openSettingsWindow)
+                .padding(.top, 8)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 28)
+    }
+
+    private func configWarningView(_ text: String) -> some View {
+        Label {
+            Text(text).fixedSize(horizontal: false, vertical: true)
+        } icon: {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+        }
+        .font(.subheadline)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.horizontal, PopoverMetrics.margin)
+        .padding(.vertical, 8)
+    }
+
+    private var footerView: some View {
+        HStack(spacing: 2) {
+            footerButton("콘솔 열기", action: viewModel.openConsole)
+                .help(viewModel.config.consoleURL)
+            footerButton("설정…", action: openSettingsWindow)
+
+            Spacer(minLength: 8)
+
+            if let staleNotice = viewModel.staleNotice {
+                Text(staleNotice)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .monospacedDigit()
+            }
+
+            Button(action: viewModel.refreshNow) {
+                ZStack {
+                    Image(systemName: "arrow.clockwise")
+                        .opacity(viewModel.isRefreshing ? 0 : 1)
+                    if viewModel.isRefreshing {
+                        ProgressView().controlSize(.mini)
+                    }
+                }
+                .frame(width: 26, height: 24)
+                .hoverHighlight()
+            }
+            .buttonStyle(.plain)
+            .help("지금 새로고침 (\(Int(viewModel.config.pollIntervalSeconds))초마다 자동 갱신)")
+            .accessibilityLabel("지금 새로고침")
+
+            footerButton("종료", action: viewModel.quit)
+        }
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, PopoverMetrics.margin - PopoverMetrics.rowInset)
+        .padding(.vertical, 6)
+    }
+
+    private func footerButton(_ title: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title)
+                .padding(.horizontal, PopoverMetrics.rowInset)
+                .frame(height: 24)
+                .hoverHighlight()
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func openSettingsWindow() {
+        openWindow(id: SimlockBarApp.settingsWindowID)
+        NSApp.activate(ignoringOtherApps: true)
+    }
+}
+
+// MARK: - Machine
+
+private struct MachineSection: View {
+    let machine: MachineNode
+    let now: Date
+    let copiedItemID: String?
+    let onCopy: (_ text: String, _ itemID: String) -> Void
+
+    private var isConnected: Bool { machine.connection == .connected }
+    private var capacity: CapacitySummary { machine.capacity }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            VStack(alignment: .leading, spacing: 8) {
+                headerRow
+                if isConnected {
+                    if capacity.maxRunning > 0 {
+                        SlotBar(used: capacity.running, total: capacity.maxRunning)
+                    }
+                    hostRow
+                }
+            }
+
+            if !machine.leases.isEmpty {
+                VStack(spacing: 0) {
+                    ForEach(machine.leases) { lease in
+                        LeaseRow(
+                            lease: lease,
+                            now: now,
+                            isCopied: copiedItemID == lease.id,
+                            onCopy: onCopy
+                        )
+                    }
+                }
+            } else if isConnected && capacity.running > 0 {
+                Text("세션 정보를 보려면 admin 토큰이 필요합니다.")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            }
+
+            if !machine.queue.isEmpty {
+                QueueList(
+                    title: "대기 \(machine.queue.count)",
+                    queue: machine.queue,
+                    now: now,
+                    copiedItemID: copiedItemID,
+                    onCopy: onCopy
+                )
+            }
+        }
+        .padding(PopoverMetrics.margin)
+    }
+
+    private var headerRow: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(machine.name)
+                .font(.headline)
+                .lineLimit(1)
+            Spacer(minLength: 0)
+            switch machine.connection {
+            case .connected:
+                Text("\(capacity.maxRunning)개 중 \(capacity.running)개 리스 중")
+                    .monospacedDigit()
+                    .fixedSize()
+            case .disconnected:
+                StatusLabel(text: "연결 끊김", systemImage: "xmark.circle.fill", tint: .red)
+            case .incompatible:
+                StatusLabel(text: "버전이 맞지 않음", systemImage: "xmark.circle.fill", tint: .red)
+            }
+        }
+    }
+
+    private var hostRow: some View {
+        HStack(spacing: 10) {
+            if let platformText {
+                Text(platformText)
+                    .help(platformLimitText)
+            }
+            if machine.drained {
+                StatusLabel(text: "새 리스 중지", systemImage: "pause.circle.fill", tint: .orange)
+                    .help("이 워커는 새 리스를 받지 않습니다 (drained).")
+            }
+
+            Spacer(minLength: 0)
+
+            if let cpu = machine.load?.cpuPercent {
+                Text("CPU \(Int(cpu.rounded()))%")
+            }
+            if let load = machine.load, let available = load.availableMemoryGiB {
+                let text = String(format: "여유 메모리 %.1fGB", available)
+                if load.hasPressureWarning {
+                    StatusLabel(text: text, systemImage: "exclamationmark.triangle.fill", tint: .orange)
+                        .help("메모리가 부족해 새 기기 준비가 늦어질 수 있습니다.")
+                } else {
+                    Text(text)
+                }
+            }
+        }
+        .font(.subheadline)
+        .foregroundStyle(.secondary)
+        .monospacedDigit()
+        .lineLimit(1)
+    }
+
+    private var platformQuotas: [(name: String, quota: PlatformQuota)] {
+        [("iOS", capacity.ios), ("Android", capacity.android)].compactMap { name, quota in
+            quota.map { (name, $0) }
+        }
+    }
+
+    private var platformText: String? {
+        platformQuotas.isEmpty
+            ? nil
+            : platformQuotas.map { "\($0.name) \($0.quota.running)" }.joined(separator: " · ")
+    }
+
+    private var platformLimitText: String {
+        "플랫폼별 실행 한도: "
+            + platformQuotas.map { "\($0.name) \($0.quota.maxRunning)개" }.joined(separator: ", ")
+    }
+}
+
+/// One segment for each device that Simlock can run at the same time.
+private struct SlotBar: View {
+    let used: Int
+    let total: Int
+
+    private static let maxSegments = 12
+
+    var body: some View {
+        Group {
+            if total <= Self.maxSegments {
+                HStack(spacing: 3) {
+                    ForEach(0..<total, id: \.self) { index in
+                        segment(isFilled: index < used)
+                    }
+                }
+            } else {
+                GeometryReader { proxy in
+                    ZStack(alignment: .leading) {
+                        segment(isFilled: false)
+                        segment(isFilled: true)
+                            .frame(width: proxy.size.width * min(1, CGFloat(used) / CGFloat(total)))
+                    }
+                }
+            }
+        }
+        .frame(height: 6)
+        .accessibilityHidden(true)
+    }
+
+    private func segment(isFilled: Bool) -> some View {
+        RoundedRectangle(cornerRadius: 2, style: .continuous)
+            .fill(isFilled ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(Color.primary.opacity(0.12)))
+    }
+}
+
+private struct UnavailableSection: View {
+    let title: String
+    let status: String
+    let detail: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                Text(title)
+                    .font(.headline)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                StatusLabel(text: status, systemImage: "xmark.circle.fill", tint: .red)
+            }
+            Text(detail)
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .lineLimit(3)
+                .help(detail)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(PopoverMetrics.margin)
+    }
+}
+
+/// Only the icon carries the color, so the text stays readable in light mode.
+private struct StatusLabel: View {
+    let text: String
+    let systemImage: String
+    let tint: Color
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Image(systemName: systemImage)
+                .foregroundStyle(tint)
+                .imageScale(.small)
+            Text(text)
+                .foregroundStyle(.primary)
+        }
+        .fixedSize()
+        .accessibilityElement(children: .combine)
+    }
+}
+
+// MARK: - Sessions
+
+private struct LeaseRow: View {
+    let lease: LeaseInfo
+    let now: Date
+    let isCopied: Bool
+    let onCopy: (_ text: String, _ itemID: String) -> Void
+
+    var body: some View {
+        SessionRow(
+            title: lease.session.displayTitle,
+            subtitle: "\(lease.deviceModel) · \(lease.secondaryLabel ?? osText ?? lease.platform)",
+            duration: DurationFormatter.formatElapsed(from: lease.grantedAt, to: now),
+            notice: lease.expiryNotice(at: now),
+            isCopied: isCopied,
+            help: helpText,
+            action: { onCopy("\(lease.session.displayTitle) (\(lease.id))", lease.id) }
+        ) {
+            Image(systemName: lease.platform == "android" ? "smartphone" : "iphone")
+                .foregroundStyle(Color.accentColor)
+        }
+    }
+
+    private var osText: String? {
+        guard let os = lease.osVersion, !os.isEmpty else { return nil }
+        return lease.platform == "ios" ? "iOS \(os)" : "API \(os)"
+    }
+
+    private var helpText: String {
+        let device = [lease.deviceModel, osText, lease.mode].compactMap { $0 }.joined(separator: " · ")
+        var lines = [device]
+        if let label = lease.secondaryLabel { lines.append(label) }
+        lines.append("리스 시작 \(Self.clock.string(from: lease.grantedAt))")
+        if let deadline = lease.ttlDeadline {
+            lines.append("갱신하지 않으면 \(Self.clock.string(from: deadline))에 만료")
+        }
+        lines.append("클릭하면 세션 제목과 리스 ID를 복사합니다.")
+        return lines.joined(separator: "\n")
+    }
+
+    private static let clock: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "HH:mm"
+        return formatter
+    }()
+}
+
+private struct QueueList: View {
+    let title: String
+    let queue: [QueueInfo]
+    let now: Date
+    let copiedItemID: String?
+    let onCopy: (_ text: String, _ itemID: String) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            StatusLabel(text: title, systemImage: "hourglass", tint: .orange)
+                .font(.subheadline.weight(.semibold))
+
+            VStack(spacing: 0) {
+                ForEach(Array(queue.enumerated()), id: \.element.id) { index, item in
+                    SessionRow(
+                        title: item.session.displayTitle,
+                        subtitle: [item.requestedModel, item.localizedReason]
+                            .compactMap { $0 }
+                            .joined(separator: " · "),
+                        duration: DurationFormatter.formatElapsed(from: item.createdAt, to: now),
+                        notice: nil,
+                        isCopied: copiedItemID == item.id,
+                        help: "클릭하면 세션 제목과 요청 ID를 복사합니다.",
+                        action: { onCopy("\(item.session.displayTitle) (\(item.id))", item.id) }
+                    ) {
+                        Text("\(item.position ?? index + 1)")
+                            .monospacedDigit()
+                            .foregroundStyle(.secondary)
+                            .accessibilityLabel("대기 순서 \(item.position ?? index + 1)번")
+                    }
+                }
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct SessionRow<Leading: View>: View {
+    let title: String
+    let subtitle: String
+    let duration: String
+    let notice: String?
+    let isCopied: Bool
+    let help: String
+    let action: () -> Void
+    @ViewBuilder let leading: Leading
+
+    var body: some View {
+        Button(action: action) {
+            HStack(alignment: .firstTextBaseline, spacing: 8) {
+                leading
+                    .frame(width: 16)
+
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(title)
+                            .lineLimit(2)
+                            .multilineTextAlignment(.leading)
+                        Spacer(minLength: 0)
+                        Text(isCopied ? "복사됨" : duration)
+                            .foregroundStyle(isCopied ? .secondary : .primary)
+                            .fixedSize()
+                    }
+                    HStack(alignment: .firstTextBaseline, spacing: 8) {
+                        Text(subtitle)
+                            .lineLimit(1)
+                        Spacer(minLength: 0)
+                        if let notice {
+                            Text(notice)
+                                .fixedSize()
+                        }
+                    }
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                }
+                .monospacedDigit()
+            }
+            .padding(.horizontal, PopoverMetrics.rowInset)
+            .padding(.vertical, 5)
+            .hoverHighlight()
+        }
+        .buttonStyle(.plain)
+        .help(help)
+        .padding(.horizontal, -PopoverMetrics.rowInset)
+    }
+}
