@@ -10,6 +10,9 @@ let package = Package(
         .library(name: "SimlockBarCore", targets: ["SimlockBarCore"]),
         .executable(name: "SimlockBar", targets: ["SimlockBar"]),
     ],
+    dependencies: [
+        .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.11.0"),
+    ],
     targets: [
         .target(
             name: "SimlockBarCore",
@@ -19,7 +22,14 @@ let package = Package(
         ),
         .executableTarget(
             name: "SimlockBar",
-            dependencies: ["SimlockBarCore"]
+            dependencies: [
+                "SimlockBarCore",
+                .product(name: "Sparkle", package: "Sparkle"),
+            ],
+            linkerSettings: [
+                // bundle.sh copies Sparkle.framework here.
+                .unsafeFlags(["-Xlinker", "-rpath", "-Xlinker", "@executable_path/../Frameworks"]),
+            ]
         ),
         .testTarget(
             name: "SimlockBarCoreTests",

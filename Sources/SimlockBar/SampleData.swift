@@ -7,6 +7,7 @@ struct SampleData {
     let name: String
     let snapshot: MonitorSnapshot
     let config: MonitorConfig
+    var pendingUpdate: AppUpdater.PendingUpdate?
 
     static let all = [fleet, idle, crowded]
 
@@ -41,7 +42,8 @@ struct SampleData {
         snapshot: snapshot(machines: [
             machine("Sample MacBook Air", running: 0, max: 2, ios: 0, android: 0, cpu: 8, memory: 9.2),
         ]),
-        config: config
+        config: config,
+        pendingUpdate: .readyToInstall(version: "1.1.0", install: {})
     )
 
     private static let crowded = SampleData(
@@ -52,7 +54,8 @@ struct SampleData {
                 leases: (1...3).map { lease("\(number)-\($0)", "세션 \(number)-\($0)", device: "iPhone 17", minutes: 5 * $0, ttl: 14) }
             )
         }),
-        config: config
+        config: config,
+        pendingUpdate: .needsConfirmation(version: "1.1.0")
     )
 
     private static let config = MonitorConfig(targets: [

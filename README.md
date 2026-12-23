@@ -13,7 +13,7 @@
 
 ## 설치
 
-macOS 13 이상과 Swift 5.9 이상이 필요합니다.
+macOS 13 이상과 Swift 6 이상이 필요합니다.
 
 ```bash
 git clone https://github.com/SwiftyJunnos/SimlockBar.git

@@ -5,6 +5,7 @@ import SwiftUI
 /// Every change on this screen is saved immediately. Only the target editor has its own save button.
 struct SettingsView: View {
     @ObservedObject var viewModel: MonitorViewModel
+    @ObservedObject var updater: AppUpdater
 
     var body: some View {
         Form {
@@ -20,10 +21,13 @@ struct SettingsView: View {
             TargetsSection(viewModel: viewModel)
             GeneralSection(viewModel: viewModel)
             SessionTitleSection(viewModel: viewModel)
+            if updater.isAvailable {
+                UpdateSection(updater: updater)
+            }
         }
         .formStyle(.grouped)
         .frame(width: 500)
-        .frame(minHeight: 360, idealHeight: 620, maxHeight: .infinity)
+        .frame(minHeight: 360, idealHeight: 760, maxHeight: .infinity)
     }
 }
 
@@ -488,6 +492,24 @@ private struct SessionTitleSection: View {
                 Button("Finder에서 설정 파일 보기", action: viewModel.revealConfigInFinder)
             }
             .controlSize(.small)
+        }
+    }
+}
+
+private struct UpdateSection: View {
+    @ObservedObject var updater: AppUpdater
+
+    var body: some View {
+        Section("업데이트") {
+            Toggle("자동으로 업데이트", isOn: Binding(
+                get: { updater.updatesAutomatically },
+                set: { updater.setUpdatesAutomatically($0) }
+            ))
+            LabeledContent("버전 \(updater.currentVersion)") {
+                Button("업데이트 확인…", action: updater.checkForUpdates)
+                    .controlSize(.small)
+                    .disabled(!updater.canCheckForUpdates)
+            }
         }
     }
 }

@@ -1,10 +1,13 @@
 #!/usr/bin/env bash
 # Build SimlockBar.app for this Mac. Pass --install to copy it to ~/Applications.
-# release.sh sets APP_VERSION, SIGN_IDENTITY and UNIVERSAL for a distributable build.
+# release.sh sets the variables below for a distributable build. Without SPARKLE_FEED_URL the app
+# has no updater, so a build from source never replaces itself with a release.
 set -euo pipefail
 
 APP_VERSION="${APP_VERSION:-0.0.0}"
 SIGN_IDENTITY="${SIGN_IDENTITY:--}"
+SPARKLE_FEED_URL="${SPARKLE_FEED_URL:-}"
+SPARKLE_PUBLIC_KEY="${SPARKLE_PUBLIC_KEY:-}"
 BUILD_FLAGS=(-c release)
 if [[ "${UNIVERSAL:-0}" == "1" ]]; then
   BUILD_FLAGS+=(--arch arm64 --arch x86_64)
@@ -26,8 +29,38 @@ if [[ ! -x "$BIN_PATH" ]]; then
 fi
 
 rm -rf "$BUILD_APP"
-mkdir -p "$BUILD_APP/Contents/MacOS" "$BUILD_APP/Contents/Resources"
+mkdir -p "$BUILD_APP/Contents/MacOS" "$BUILD_APP/Contents/Resources" "$BUILD_APP/Contents/Frameworks"
 cp "$BIN_PATH" "$BUILD_APP/Contents/MacOS/${APP_NAME}"
+
+# Debug symbols hold the source paths of the build machine.
+strip -S "$BUILD_APP/Contents/MacOS/${APP_NAME}"
+
+# SwiftPM adds run paths that point into this checkout and Xcode. The app only needs the bundled framework.
+otool -l "$BUILD_APP/Contents/MacOS/${APP_NAME}" |
+  sed -n -e '\|path /usr/lib/swift |d' -e 's|^ *path \(/.*\) (offset [0-9]*)$|\1|p' | sort -u |
+  while read -r rpath; do
+    install_name_tool -delete_rpath "$rpath" "$BUILD_APP/Contents/MacOS/${APP_NAME}" 2>/dev/null
+  done
+
+SPARKLE="$BUILD_APP/Contents/Frameworks/Sparkle.framework"
+ditto "$ROOT_DIR/.build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework" "$SPARKLE"
+# Only sandboxed apps use the XPC services.
+rm -rf "$SPARKLE/XPCServices" "$SPARKLE/Versions/B/XPCServices"
+cp "$ROOT_DIR/LICENSE" "$BUILD_APP/Contents/Resources/LICENSE.txt"
+cp "$ROOT_DIR/.build/artifacts/sparkle/Sparkle/LICENSE" "$BUILD_APP/Contents/Resources/Sparkle-LICENSE.txt"
+
+UPDATE_KEYS=""
+if [[ -n "$SPARKLE_FEED_URL" ]]; then
+  UPDATE_KEYS="
+  <key>SUFeedURL</key>
+  <string>${SPARKLE_FEED_URL}</string>
+  <key>SUPublicEDKey</key>
+  <string>${SPARKLE_PUBLIC_KEY}</string>
+  <key>SUEnableAutomaticChecks</key>
+  <true/>
+  <key>SUAutomaticallyUpdate</key>
+  <true/>"
+fi
 
 cat > "$BUILD_APP/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
@@ -58,6 +91,7 @@ cat > "$BUILD_APP/Contents/Info.plist" <<PLIST
   <true/>
   <key>NSHighResolutionCapable</key>
   <true/>
+${UPDATE_KEYS}
   <key>NSLocalNetworkUsageDescription</key>
   <string>다른 Mac의 Simlock 상태를 가져옵니다.</string>
   <!-- Simlock serves plain HTTP, and the user chooses the host. ATS blocks every host but localhost otherwise. -->
@@ -70,11 +104,14 @@ cat > "$BUILD_APP/Contents/Info.plist" <<PLIST
 </plist>
 PLIST
 
-if [[ "$SIGN_IDENTITY" == "-" ]]; then
-  codesign --force --sign - "$BUILD_APP"
-else
-  codesign --force --options runtime --timestamp --sign "$SIGN_IDENTITY" "$BUILD_APP"
+SIGN_FLAGS=(--force --sign "$SIGN_IDENTITY")
+if [[ "$SIGN_IDENTITY" != "-" ]]; then
+  SIGN_FLAGS+=(--options runtime --timestamp)
 fi
+# Sign from the inside out. Sparkle's documentation warns against --deep.
+for item in "$SPARKLE/Versions/B/Autoupdate" "$SPARKLE/Versions/B/Updater.app" "$SPARKLE" "$BUILD_APP"; do
+  codesign "${SIGN_FLAGS[@]}" "$item"
+done
 
 if [[ "${1:-}" == "--install" ]]; then
   mkdir -p "$INSTALL_DIR"

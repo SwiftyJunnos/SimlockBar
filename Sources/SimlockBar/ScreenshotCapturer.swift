@@ -22,14 +22,16 @@ enum ScreenshotCapturer {
         Task { @MainActor in
             let live = MonitorViewModel(autoStartPolling: false)
             await live.fetchOnceForSnapshot()
-            capture(viewModel: live, name: "live", in: outputDirectory)
+            capture(viewModel: live, updater: AppUpdater(startsUpdater: false), name: "live", in: outputDirectory)
 
             #if DEBUG
             captureEditor(viewModel: live, in: outputDirectory)
             for sample in SampleData.all {
                 let viewModel = MonitorViewModel(autoStartPolling: false)
                 viewModel.showSample(snapshot: sample.snapshot, config: sample.config)
-                capture(viewModel: viewModel, name: "sample-\(sample.name)", in: outputDirectory)
+                let updater = AppUpdater(startsUpdater: false)
+                updater.showSample(pendingUpdate: sample.pendingUpdate)
+                capture(viewModel: viewModel, updater: updater, name: "sample-\(sample.name)", in: outputDirectory)
             }
             #endif
             exit(0)
@@ -39,19 +41,21 @@ enum ScreenshotCapturer {
         exit(0)
     }
 
-    private static func capture(viewModel: MonitorViewModel, name: String, in directory: URL) {
+    private static func capture(
+        viewModel: MonitorViewModel, updater: AppUpdater, name: String, in directory: URL
+    ) {
         for appearance in Appearance.allCases {
             render(
-                PopoverContentView(viewModel: viewModel)
+                PopoverContentView(viewModel: viewModel, updater: updater)
                     .background(Color(nsColor: .windowBackgroundColor))
                     .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous)),
                 appearance: appearance,
                 to: directory.appendingPathComponent("popover-\(name)-\(appearance.rawValue).png")
             )
             render(
-                SettingsView(viewModel: viewModel)
+                SettingsView(viewModel: viewModel, updater: updater)
                     .background(Color(nsColor: .windowBackgroundColor)),
-                height: 620,
+                height: 760,
                 appearance: appearance,
                 to: directory.appendingPathComponent("settings-\(name)-\(appearance.rawValue).png")
             )

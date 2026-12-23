@@ -24,6 +24,7 @@ private enum PopoverMetrics {
 
 struct PopoverContentView: View {
     @ObservedObject var viewModel: MonitorViewModel
+    @ObservedObject var updater: AppUpdater
     @Environment(\.openWindow) private var openWindow
 
     var body: some View {
@@ -39,6 +40,11 @@ struct PopoverContentView: View {
                 ScrollView { contentView }
             }
             .frame(maxHeight: PopoverMetrics.maxContentHeight)
+
+            if let update = updater.pendingUpdate {
+                Divider()
+                updateView(update)
+            }
 
             Divider()
             footerView
@@ -125,6 +131,27 @@ struct PopoverContentView: View {
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 28)
+    }
+
+    private func updateView(_ update: AppUpdater.PendingUpdate) -> some View {
+        HStack {
+            Label {
+                Text("새 버전 \(update.version)")
+            } icon: {
+                Image(systemName: "arrow.down.circle.fill").foregroundStyle(.blue)
+            }
+            Spacer()
+            switch update {
+            case .readyToInstall:
+                Button("업데이트하고 다시 시작", action: updater.installPendingUpdate)
+            case .needsConfirmation:
+                Button("업데이트…", action: updater.installPendingUpdate)
+            }
+        }
+        .font(.subheadline)
+        .controlSize(.small)
+        .padding(.horizontal, PopoverMetrics.margin)
+        .padding(.vertical, 8)
     }
 
     private func configWarningView(_ text: String) -> some View {
