@@ -447,4 +447,29 @@ final class SimlockBarCoreTests: XCTestCase {
         XCTAssertEqual(machines[0].leases[1].session.displayTitle, "게이트웨이 경유 세션")
         XCTAssertEqual(machines[0].leases[1].secondaryLabel, "gateway label")
     }
+
+    func testRemoteT3OutputParsingAndNegativeCacheLifecycle() {
+        XCTAssertEqual(
+            SimlockTargetFetcher.parseRemoteT3Output("\(SimlockTargetFetcher.remoteNoDatabaseSentinel)\n"),
+            .databaseMissing
+        )
+
+        let tsv = "sess-1\tthr-1\t결제 화면 개선\nsess-1\tthr-old\t이전 제목\n"
+        XCTAssertEqual(
+            SimlockTargetFetcher.parseRemoteT3Output(tsv),
+            .titles(["sess-1": T3ThreadLookupResult(threadId: "thr-1", title: "결제 화면 개선")])
+        )
+
+        let cache = RemoteT3DatabaseCache(negativeTTL: 600)
+        let t0 = Date(timeIntervalSince1970: 10_000)
+        XCTAssertFalse(cache.isMarkedMissing(host: "user@host", now: t0))
+
+        cache.markMissing(host: "user@host", now: t0)
+        XCTAssertTrue(cache.isMarkedMissing(host: "user@host", now: t0.addingTimeInterval(300)))
+        XCTAssertFalse(cache.isMarkedMissing(host: "user@host", now: t0.addingTimeInterval(600)))
+
+        cache.markMissing(host: "user@host", now: t0)
+        cache.clear(host: "user@host")
+        XCTAssertFalse(cache.isMarkedMissing(host: "user@host", now: t0.addingTimeInterval(10)))
+    }
 }

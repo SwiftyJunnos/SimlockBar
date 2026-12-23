@@ -164,7 +164,9 @@ final class MonitorViewModel: ObservableObject {
     func testConnection(for target: TargetConfig) async -> ConnectionTestResult {
         var enabledDraft = target
         enabledDraft.enabled = true
-        return Self.connectionSummary(of: await fetcher.fetchTarget(enabledDraft, config: config))
+        return Self.connectionSummary(
+            of: await fetcher.fetchTarget(enabledDraft, config: config, bypassRemoteTitleCache: true)
+        )
     }
 
     /// The latest polled state of a target, or nil when it is disabled or not polled yet.

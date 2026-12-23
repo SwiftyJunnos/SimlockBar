@@ -280,7 +280,7 @@ struct TargetEditorSheet: View {
         _tokenFile = State(initialValue: existing?.tokenFile ?? "")
         _sshHost = State(initialValue: existing?.sshHost ?? "")
         _sshUseGateway = State(initialValue: existing?.sshUseGateway ?? false)
-        _sshResolveT3Titles = State(initialValue: existing?.sshResolveT3Titles ?? true)
+        _sshResolveT3Titles = State(initialValue: existing?.sshResolveT3Titles ?? false)
     }
 
     var body: some View {
@@ -355,7 +355,8 @@ struct TargetEditorSheet: View {
             TextField("호스트", text: $sshHost, prompt: Text("user@100.x.x.x"))
             Toggle("Gateway에 연결된 워커 모두 표시", isOn: $sshUseGateway)
                 .help("원격에서 simlock status를 --gateway 옵션으로 실행합니다.")
-            Toggle("원격 T3 스레드 제목 표시", isOn: $sshResolveT3Titles)
+            Toggle("원격 T3 스레드 제목 조회 (선택)", isOn: $sshResolveT3Titles)
+                .help("원격 Mac에 T3 Code가 설치된 경우 세션 ID로 스레드 제목을 함께 가져옵니다. DB가 없으면 자동으로 건너뜁니다.")
         }
     }
 
@@ -466,32 +467,65 @@ private struct GeneralSection: View {
 
 private struct SessionTitleSection: View {
     @ObservedObject var viewModel: MonitorViewModel
+    @State private var isExpanded = false
+
+    private var detectedSourcesSummary: String {
+        let fm = FileManager.default
+        var found: [String] = []
+        if let t3 = viewModel.config.t3DatabasePath, !t3.isEmpty,
+           fm.fileExists(atPath: PathExpander.expand(t3))
+        {
+            found.append("T3 Code")
+        }
+        if let claude = viewModel.config.claudeProjectsPath, !claude.isEmpty,
+           fm.fileExists(atPath: PathExpander.expand(claude))
+        {
+            found.append("Claude")
+        }
+        if found.isEmpty {
+            return "기본으로 Simlock --label을 표시합니다."
+        }
+        return "로컬 감지됨: \(found.joined(separator: " · "))"
+    }
 
     var body: some View {
-        Section("세션 제목을 찾는 위치") {
-            CommittedTextField(
-                title: "T3 Code 데이터베이스",
-                prompt: "비워 두면 찾지 않음",
-                value: viewModel.config.t3DatabasePath ?? "",
-                onCommit: { path in viewModel.updateConfig { $0.t3DatabasePath = path.isEmpty ? nil : path } }
-            )
-            CommittedTextField(
-                title: "Claude 세션 폴더",
-                prompt: "비워 두면 찾지 않음",
-                value: viewModel.config.claudeProjectsPath ?? "",
-                onCommit: { path in viewModel.updateConfig { $0.claudeProjectsPath = path.isEmpty ? nil : path } }
-            )
-            HStack {
-                Button("기본값으로 되돌리기") {
-                    viewModel.updateConfig {
-                        $0.t3DatabasePath = MonitorConfig.default.t3DatabasePath
-                        $0.claudeProjectsPath = MonitorConfig.default.claudeProjectsPath
+        Section("고급") {
+            DisclosureGroup(isExpanded: $isExpanded) {
+                CommittedTextField(
+                    title: "T3 Code 데이터베이스",
+                    prompt: "비워 두면 찾지 않음",
+                    value: viewModel.config.t3DatabasePath ?? "",
+                    onCommit: { path in viewModel.updateConfig { $0.t3DatabasePath = path.isEmpty ? nil : path } }
+                )
+                CommittedTextField(
+                    title: "Claude 세션 폴더",
+                    prompt: "비워 두면 찾지 않음",
+                    value: viewModel.config.claudeProjectsPath ?? "",
+                    onCommit: { path in viewModel.updateConfig { $0.claudeProjectsPath = path.isEmpty ? nil : path } }
+                )
+                HStack {
+                    Spacer()
+                    Button("기본 경로로 되돌리기") {
+                        viewModel.updateConfig {
+                            $0.t3DatabasePath = MonitorConfig.default.t3DatabasePath
+                            $0.claudeProjectsPath = MonitorConfig.default.claudeProjectsPath
+                        }
                     }
+                    .controlSize(.small)
                 }
-                Spacer()
-                Button("Finder에서 설정 파일 보기", action: viewModel.revealConfigInFinder)
+            } label: {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("외부 세션 제목 연동 (선택)")
+                    Text(detectedSourcesSummary)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                }
             }
-            .controlSize(.small)
+
+            LabeledContent("설정 파일") {
+                Button("Finder에서 보기", action: viewModel.revealConfigInFinder)
+                    .controlSize(.small)
+            }
         }
     }
 }

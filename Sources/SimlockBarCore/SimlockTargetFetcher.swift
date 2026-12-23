@@ -3,13 +3,18 @@ import Foundation
 public struct SimlockTargetFetcher: Sendable {
     private let socketClient: SimlockSocketClient
     private let urlSession: URLSession
+    private let remoteT3Cache: RemoteT3DatabaseCache
 
-    public init(socketClient: SimlockSocketClient = SimlockSocketClient()) {
+    public init(
+        socketClient: SimlockSocketClient = SimlockSocketClient(),
+        remoteT3NegativeCacheTTL: TimeInterval = 600
+    ) {
         self.socketClient = socketClient
         let config = URLSessionConfiguration.ephemeral
         config.timeoutIntervalForRequest = 4
         config.timeoutIntervalForResource = 6
         self.urlSession = URLSession(configuration: config)
+        self.remoteT3Cache = RemoteT3DatabaseCache(negativeTTL: remoteT3NegativeCacheTTL)
     }
 
     public func fetchAll(config: MonitorConfig) async -> MonitorSnapshot {
@@ -31,10 +36,17 @@ public struct SimlockTargetFetcher: Sendable {
         return MonitorSnapshot(targets: results, updatedAt: Date())
     }
 
-    public func fetchTarget(_ target: TargetConfig, config: MonitorConfig) async -> TargetStatus {
+    public func fetchTarget(
+        _ target: TargetConfig,
+        config: MonitorConfig,
+        bypassRemoteTitleCache: Bool = false
+    ) async -> TargetStatus {
         let shortName = MachineNameShortener.shorten(target.name, explicit: target.shortName)
         do {
-            let (payload, remoteTitles) = try await fetchPayload(for: target)
+            let (payload, remoteTitles) = try await fetchPayload(
+                for: target,
+                bypassRemoteTitleCache: bypassRemoteTitleCache
+            )
             let requesterIds = extractRequesterIds(from: payload)
             let resolver = MapBackedTitleResolver.build(
                 forRequesterIds: requesterIds,
@@ -66,7 +78,8 @@ public struct SimlockTargetFetcher: Sendable {
     }
 
     private func fetchPayload(
-        for target: TargetConfig
+        for target: TargetConfig,
+        bypassRemoteTitleCache: Bool
     ) async throws -> (SimlockStatusPayload, [String: T3ThreadLookupResult]) {
         switch target.kind {
         case .localAuto:
@@ -102,7 +115,7 @@ public struct SimlockTargetFetcher: Sendable {
 
         case .ssh:
             return try await Task.detached(priority: .utility) {
-                try self.fetchSSH(target: target)
+                try self.fetchSSH(target: target, bypassRemoteTitleCache: bypassRemoteTitleCache)
             }.value
         }
     }
@@ -158,7 +171,8 @@ public struct SimlockTargetFetcher: Sendable {
     }
 
     private func fetchSSH(
-        target: TargetConfig
+        target: TargetConfig,
+        bypassRemoteTitleCache: Bool
     ) throws -> (SimlockStatusPayload, [String: T3ThreadLookupResult]) {
         guard let host = target.sshHost?.trimmingCharacters(in: .whitespacesAndNewlines), !host.isEmpty else {
             throw FetchError.misconfigured("sshHost가 설정되지 않았습니다")
@@ -174,28 +188,42 @@ public struct SimlockTargetFetcher: Sendable {
 
         var remoteTitles: [String: T3ThreadLookupResult] = [:]
         if target.sshResolveT3Titles == true {
-            let ids = extractRequesterIds(from: payload)
-                .map { RequesterIdParser.parse($0).sessionId }
-                .filter { isSafeSessionId($0) }
-            if !ids.isEmpty {
-                remoteTitles = (try? fetchRemoteT3TitlesViaSSH(host: host, sessionIds: ids)) ?? [:]
+            if bypassRemoteTitleCache {
+                remoteT3Cache.clear(host: host)
+            }
+            if !remoteT3Cache.isMarkedMissing(host: host) {
+                let ids = extractRequesterIds(from: payload)
+                    .map { RequesterIdParser.parse($0).sessionId }
+                    .filter { isSafeSessionId($0) }
+                if !ids.isEmpty {
+                    switch (try? fetchRemoteT3TitlesViaSSH(host: host, sessionIds: ids)) {
+                    case .databaseMissing:
+                        remoteT3Cache.markMissing(host: host)
+                    case .titles(let map):
+                        remoteTitles = map
+                    case nil:
+                        break
+                    }
+                }
             }
         }
         return (payload, remoteTitles)
     }
 
-    private func fetchRemoteT3TitlesViaSSH(
-        host: String,
-        sessionIds: [String]
-    ) throws -> [String: T3ThreadLookupResult] {
-        let quoted = Array(Set(sessionIds)).map { "'\($0)'" }.joined(separator: ",")
-        let sql = "SELECT json_extract(pt.payload_json, '$.nativeThreadRef.nativeId'), t.thread_id, t.title FROM orchestration_v2_projection_provider_threads pt JOIN orchestration_v2_projection_threads t ON t.thread_id = pt.thread_id WHERE json_extract(pt.payload_json, '$.nativeThreadRef.nativeId') IN (\(quoted)) ORDER BY pt.updated_at DESC;"
-        let remoteCmd = "sqlite3 -readonly -separator $'\\t' \"$HOME/.t3/userdata/statev2.sqlite\" \"\(sql)\" 2>/dev/null || true"
-        let data = try runSSH(host: host, remoteCommand: remoteCmd)
-        guard let text = String(data: data, encoding: .utf8) else { return [:] }
+    static let remoteNoDatabaseSentinel = "__SIMLOCKBAR_NO_T3_DB__"
 
+    enum RemoteT3LookupOutput: Equatable {
+        case databaseMissing
+        case titles([String: T3ThreadLookupResult])
+    }
+
+    static func parseRemoteT3Output(_ text: String) -> RemoteT3LookupOutput {
+        let lines = text.split(separator: "\n", omittingEmptySubsequences: true)
+        if lines.count == 1, lines[0].trimmingCharacters(in: .whitespacesAndNewlines) == remoteNoDatabaseSentinel {
+            return .databaseMissing
+        }
         var map: [String: T3ThreadLookupResult] = [:]
-        for line in text.split(separator: "\n") {
+        for line in lines {
             let cols = line.split(separator: "\t", maxSplits: 2, omittingEmptySubsequences: false)
             if cols.count == 3 {
                 let nativeId = String(cols[0])
@@ -206,7 +234,19 @@ public struct SimlockTargetFetcher: Sendable {
                 }
             }
         }
-        return map
+        return .titles(map)
+    }
+
+    private func fetchRemoteT3TitlesViaSSH(
+        host: String,
+        sessionIds: [String]
+    ) throws -> RemoteT3LookupOutput {
+        let quoted = Array(Set(sessionIds)).map { "'\($0)'" }.joined(separator: ",")
+        let sql = "SELECT json_extract(pt.payload_json, '$.nativeThreadRef.nativeId'), t.thread_id, t.title FROM orchestration_v2_projection_provider_threads pt JOIN orchestration_v2_projection_threads t ON t.thread_id = pt.thread_id WHERE json_extract(pt.payload_json, '$.nativeThreadRef.nativeId') IN (\(quoted)) ORDER BY pt.updated_at DESC;"
+        let remoteCmd = "DB=\"$HOME/.t3/userdata/statev2.sqlite\"; if [ ! -f \"$DB\" ]; then printf '\(Self.remoteNoDatabaseSentinel)\\n'; else sqlite3 -readonly -separator $'\\t' \"$DB\" \"\(sql)\" 2>/dev/null || true; fi"
+        let data = try runSSH(host: host, remoteCommand: remoteCmd)
+        guard let text = String(data: data, encoding: .utf8) else { return .titles([:]) }
+        return Self.parseRemoteT3Output(text)
     }
 
     static func sshArguments(host: String, remoteCommand: String) -> [String] {
@@ -292,5 +332,39 @@ public struct SimlockTargetFetcher: Sendable {
             case .sshFailed(let msg): return msg
             }
         }
+    }
+}
+
+/// Remembers remote SSH hosts that do not have a T3 database so polling does not open a second SSH call every tick.
+final class RemoteT3DatabaseCache: @unchecked Sendable {
+    private let lock = NSLock()
+    private let negativeTTL: TimeInterval
+    private var missingUntilByHost: [String: Date] = [:]
+
+    init(negativeTTL: TimeInterval = 600) {
+        self.negativeTTL = negativeTTL
+    }
+
+    func isMarkedMissing(host: String, now: Date = Date()) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let expiry = missingUntilByHost[host] else { return false }
+        if now >= expiry {
+            missingUntilByHost.removeValue(forKey: host)
+            return false
+        }
+        return true
+    }
+
+    func markMissing(host: String, now: Date = Date()) {
+        lock.lock()
+        defer { lock.unlock() }
+        missingUntilByHost[host] = now.addingTimeInterval(negativeTTL)
+    }
+
+    func clear(host: String) {
+        lock.lock()
+        defer { lock.unlock() }
+        missingUntilByHost.removeValue(forKey: host)
     }
 }
