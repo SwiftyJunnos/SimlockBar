@@ -46,6 +46,7 @@ SPARKLE="$BUILD_APP/Contents/Frameworks/Sparkle.framework"
 ditto "$ROOT_DIR/.build/artifacts/sparkle/Sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework" "$SPARKLE"
 # Only sandboxed apps use the XPC services.
 rm -rf "$SPARKLE/XPCServices" "$SPARKLE/Versions/B/XPCServices"
+cp "$ROOT_DIR/Resources/AppIcon.icns" "$BUILD_APP/Contents/Resources/AppIcon.icns"
 cp "$ROOT_DIR/LICENSE" "$BUILD_APP/Contents/Resources/LICENSE.txt"
 cp "$ROOT_DIR/.build/artifacts/sparkle/Sparkle/LICENSE" "$BUILD_APP/Contents/Resources/Sparkle-LICENSE.txt"
 
@@ -79,6 +80,8 @@ cat > "$BUILD_APP/Contents/Info.plist" <<PLIST
   <string>SimlockBar</string>
   <key>CFBundleDisplayName</key>
   <string>SimlockBar</string>
+  <key>CFBundleIconFile</key>
+  <string>AppIcon</string>
   <key>CFBundlePackageType</key>
   <string>APPL</string>
   <key>CFBundleShortVersionString</key>
