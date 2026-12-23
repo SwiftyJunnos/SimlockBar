@@ -67,7 +67,7 @@ struct SampleData {
     private static func snapshot(machines: [MachineNode], offline: String? = nil) -> MonitorSnapshot {
         var targets = [
             TargetStatus(
-                id: "local", name: "이 Mac", shortName: "Air", kind: .localAuto,
+                id: "local", name: TargetConfig.defaultLocal.name, shortName: "Air", kind: .localAuto,
                 result: .online(machines: machines, gatewayQueue: [], daemonMode: "gateway")
             ),
         ]

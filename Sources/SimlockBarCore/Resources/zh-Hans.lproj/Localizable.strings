@@ -1,0 +1,166 @@
+"app.settings_window.title" = "SimlockBar 设置";
+
+"common.cancel" = "取消";
+
+"config.default_local_name" = "这台 Mac";
+"config.parse_error" = "解析配置文件失败（%1$@）：%2$@";
+"config.save_error" = "保存设置失败：%@";
+
+"login_item.error" = "设置开机启动失败：%@";
+
+"menu.offline" = "离线";
+"menu.aggregate_machines" = "%1$lld/%2$lld (%3$lld台)";
+
+"duration.days_hours" = "%1$lld天%2$lld小时";
+"duration.hours_minutes" = "%1$lld小时%2$lld分钟";
+"duration.minutes" = "%lld分钟";
+"duration.seconds" = "%lld秒";
+
+"lease.expiring_soon" = "即将过期";
+"lease.expires_in" = "%@后过期";
+"lease.proxy_fallback" = "代理租约 (%@)";
+"lease.gateway_fallback" = "网关租约 (%@)";
+
+"queue.reason.global_running_limit" = "全局运行上限";
+"queue.reason.platform_running_limit" = "平台上限";
+"queue.reason.device_limit" = "设备数量上限";
+"queue.reason.memory_pressure" = "内存压力";
+"queue.reason.ram_budget" = "内存预算";
+"queue.reason.no_free_physical" = "等待真机";
+"queue.reason.behind_earlier_request" = "等待先前请求";
+"queue.reason.waiting_for_device" = "正在准备设备";
+
+"error.socket.not_found" = "未找到 Simlock 套接字 (%@)";
+"error.socket.create_failed" = "创建套接字失败 (errno %d)";
+"error.socket.connect_failed" = "连接 Simlock 守护进程失败 (%1$@, errno %2$d)";
+"error.socket.write_failed" = "套接字写入失败 (errno %d)";
+"error.socket.read_failed" = "读取套接字响应失败 (errno %d)";
+"error.socket.unexpected_eof" = "Simlock 守护进程已关闭连接";
+"error.socket.invalid_frame" = "Simlock 响应格式无效：%@";
+
+"error.fetch.empty_socket_path" = "套接字路径为空";
+"error.fetch.missing_url" = "未设置 URL";
+"error.fetch.invalid_url" = "无效的 URL：%@";
+"error.fetch.no_http_response" = "无 HTTP 响应";
+"error.fetch.http_auth_failed" = "身份验证失败 (HTTP %d) — 请检查令牌";
+"error.fetch.missing_ssh_host" = "未设置 SSH 主机";
+
+"error.ssh.host_key_changed" = "由于远程主机密钥已更改，连接已被阻止。如果重装了设备，请从 ~/.ssh/known_hosts 中移除旧密钥。";
+"error.ssh.host_key_verification_failed" = "主机密钥验证失败。请检查 ~/.ssh/known_hosts。";
+"error.ssh.auth_failed" = "SSH 身份验证失败。请检查公钥认证或 SSH 代理配置。";
+"error.ssh.exit_code" = "SSH 退出码 %d";
+
+"popover.loading.accessibility" = "正在加载 Simlock 状态";
+"popover.stale_notice" = "%@前更新";
+"popover.no_workers.status" = "无工作节点";
+"popover.no_workers.detail" = "没有 Simlock 工作节点连接到 Gateway。";
+"popover.gateway_queue.title" = "正在寻找可分配的设备 %lld";
+"popover.offline.status" = "未连接";
+"popover.empty.title" = "没有正在监控的设备";
+"popover.empty.subtitle" = "请在设置中添加或启用设备。";
+"popover.empty.open_settings" = "打开设置";
+"popover.update.new_version" = "新版本 %@";
+"popover.update.install_and_restart" = "更新并重启";
+"popover.update.button" = "更新…";
+"popover.footer.open_console" = "打开控制台";
+"popover.footer.settings" = "设置…";
+"popover.footer.refresh.help" = "立即刷新（每 %lld 秒自动刷新）";
+"popover.footer.refresh.accessibility" = "立即刷新";
+"popover.footer.quit" = "退出";
+
+"popover.machine.admin_token_required" = "查看会话详情需要 admin 令牌。";
+"popover.machine.queue_title" = "等待中 %lld";
+"popover.machine.leased_summary" = "已租用 %1$lld/%2$lld";
+"popover.machine.disconnected" = "连接已断开";
+"popover.machine.incompatible" = "版本不兼容";
+"popover.machine.drained" = "暂停租用";
+"popover.machine.drained.help" = "此工作节点不再接收新租约（已排空）。";
+"popover.machine.free_memory" = "可用内存 %.1fGB";
+"popover.machine.memory_warning.help" = "内存不足可能会导致准备新设备变慢。";
+"popover.machine.platform_limits" = "各平台运行上限：%@";
+"popover.machine.platform_limit_item" = "%1$@ %2$lld 个";
+
+"popover.lease.started_at" = "租约开始于 %@";
+"popover.lease.expires_at" = "如未续期将于 %@ 过期";
+"popover.lease.copy_help" = "点击复制会话标题和租约 ID。";
+"popover.queue.copy_help" = "点击复制会话标题和请求 ID。";
+"popover.queue.position.accessibility" = "排队第 %lld 位";
+"popover.row.copied" = "已复制";
+
+"connection.connected_no_workers" = "已连接 · 无已连接的工作节点";
+"connection.connected" = "已连接";
+"connection.worker_count" = "%lld 个工作节点";
+
+"settings.targets.empty" = "尚未添加设备。";
+"settings.targets.header" = "设备";
+"settings.targets.add" = "添加设备";
+"settings.targets.footer" = "仅需一个“本地自动”设备即可显示连接到这台 Mac 的 Gateway 的所有工作节点。";
+"settings.targets.delete_confirm.title" = "要删除“%@”吗？";
+"settings.targets.delete_confirm.message" = "仅移除 SimlockBar 中保存的连接信息，不会影响该设备上的 Simlock。";
+"settings.targets.delete_confirm.confirm" = "删除";
+
+"settings.target.short_name.help" = "在菜单栏中显示的名称";
+"settings.target.menu.edit" = "编辑…";
+"settings.target.menu.test" = "测试连接";
+"settings.target.menu.move_up" = "上移";
+"settings.target.menu.move_down" = "下移";
+"settings.target.menu.delete" = "删除…";
+"settings.target.menu.help" = "编辑、测试连接、调整顺序或删除";
+"settings.target.menu.accessibility" = "%@ 操作";
+"settings.target.monitor_toggle" = "监控 %@";
+"settings.target.testing" = "正在测试连接…";
+
+"settings.editor.edit_title" = "编辑设备";
+"settings.editor.name" = "名称";
+"settings.editor.short_name" = "菜单栏名称";
+"settings.editor.short_name.prompt" = "留空则自动缩短";
+"settings.editor.kind" = "连接方式";
+"settings.editor.add_button" = "添加";
+"settings.editor.save_button" = "保存";
+"settings.editor.socket_path" = "套接字路径";
+"settings.editor.url" = "地址";
+"settings.editor.auth" = "身份验证";
+"settings.editor.auth.token" = "输入令牌";
+"settings.editor.auth.token_file" = "令牌文件";
+"settings.editor.token" = "令牌";
+"settings.editor.token.help" = "在该设备上运行 simlock token 生成令牌。";
+"settings.editor.ssh_host" = "主机";
+"settings.editor.ssh_use_gateway" = "显示连接到 Gateway 的所有工作节点";
+"settings.editor.ssh_use_gateway.help" = "在远程设备上使用 --gateway 选项运行 simlock status。";
+"settings.editor.ssh_resolve_t3" = "查询远程 T3 线程标题（可选）";
+"settings.editor.ssh_resolve_t3.help" = "如果远程 Mac 安装了 T3 Code，则按会话 ID 获取线程标题；若无数据库则自动跳过。";
+"settings.editor.choose_file" = "选择…";
+"settings.editor.choose_file_title" = "选择%@";
+
+"settings.general.header" = "通用";
+"settings.general.launch_at_login" = "登录时自动启动";
+"settings.general.poll_interval" = "刷新间隔";
+"settings.general.poll_interval.seconds" = "%@ 秒";
+"settings.general.console_url" = "Simlock 控制台地址";
+"settings.general.console_url.invalid" = "请输入以 http:// 或 https:// 开头的地址。";
+
+"settings.advanced.header" = "高级";
+"settings.advanced.session_titles" = "外部会话标题联动（可选）";
+"settings.advanced.session_titles.default_summary" = "默认显示 Simlock --label。";
+"settings.advanced.session_titles.detected" = "本地已检测到：%@";
+"settings.advanced.t3_database" = "T3 Code 数据库";
+"settings.advanced.claude_projects" = "Claude 会话文件夹";
+"settings.advanced.leave_empty_prompt" = "留空则不查找";
+"settings.advanced.reset_paths" = "恢复默认路径";
+"settings.advanced.config_file" = "配置文件";
+"settings.advanced.show_in_finder" = "在访达中显示";
+
+"settings.updates.header" = "更新";
+"settings.updates.auto" = "自动更新";
+"settings.updates.version" = "版本 %@";
+"settings.updates.check" = "检查更新…";
+
+"target_kind.local_auto" = "本地自动";
+"target_kind.local_gateway" = "本地 Gateway";
+"target_kind.local_worker" = "本地 Worker";
+"target_kind.http" = "远程 HTTP";
+"target_kind.ssh" = "远程 SSH";
+"target_kind.socket" = "Unix 套接字";
+"target_kind.local_auto.help" = "显示连接到这台 Mac 的 Gateway 的所有工作节点。若无已连接的工作节点，则显示本地 Worker。";
+"target_kind.local_gateway.help" = "连接到这台 Mac 的 Gateway 套接字（~/.simlock/gateway/daemon.sock）。";
+"target_kind.local_worker.help" = "连接到这台 Mac 的 Worker 套接字（~/.simlock/daemon.sock）。";

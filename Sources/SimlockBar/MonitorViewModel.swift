@@ -79,7 +79,7 @@ final class MonitorViewModel: ObservableObject {
         guard let updatedAt = snapshot?.updatedAt else { return nil }
         let threshold = max(15, config.pollIntervalSeconds * 3)
         guard now.timeIntervalSince(updatedAt) > threshold else { return nil }
-        return "\(DurationFormatter.formatElapsed(from: updatedAt, to: now)) 전 정보"
+        return L10n.format("popover.stale_notice", DurationFormatter.formatElapsed(from: updatedAt, to: now))
     }
 
     func setPopoverVisible(_ visible: Bool) {
@@ -127,7 +127,7 @@ final class MonitorViewModel: ObservableObject {
             self.configWarning = nil
             startPolling()
         } catch {
-            self.configWarning = "설정 저장 실패: \(error.localizedDescription)"
+            self.configWarning = L10n.format("config.save_error", error.localizedDescription)
         }
     }
 
@@ -179,15 +179,19 @@ final class MonitorViewModel: ObservableObject {
         switch status.result {
         case .online(let machines, let gatewayQueue, _):
             if machines.isEmpty {
-                return .success("연결됨 · 연결된 워커 없음")
+                return .success(L10n.string("connection.connected_no_workers"))
             }
             let running = machines.reduce(0) { $0 + $1.capacity.running }
             let maxRunning = machines.reduce(0) { $0 + $1.capacity.maxRunning }
             let queued = machines.reduce(0) { $0 + $1.queue.count } + gatewayQueue.count
-            var parts = ["연결됨"]
-            if machines.count > 1 { parts.append("워커 \(machines.count)대") }
-            parts.append("\(maxRunning)개 중 \(running)개 리스 중")
-            if queued > 0 { parts.append("대기 \(queued)") }
+            var parts = [L10n.string("connection.connected")]
+            if machines.count > 1 {
+                parts.append(L10n.format("connection.worker_count", Int64(machines.count)))
+            }
+            parts.append(L10n.format("popover.machine.leased_summary", Int64(running), Int64(maxRunning)))
+            if queued > 0 {
+                parts.append(L10n.format("popover.machine.queue_title", Int64(queued)))
+            }
             return .success(parts.joined(separator: " · "))
         case .offline(let message):
             return .failure(message)
@@ -205,7 +209,7 @@ final class MonitorViewModel: ObservableObject {
             launchAtLogin = Self.readLoginItemEnabled()
         } catch {
             launchAtLogin = Self.readLoginItemEnabled()
-            loginItemError = "자동 실행 설정 실패: \(error.localizedDescription)"
+            loginItemError = L10n.format("login_item.error", error.localizedDescription)
         }
     }
 

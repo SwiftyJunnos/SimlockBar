@@ -1,24 +1,27 @@
 # SimlockBar
 
-여러 Mac의 [Simlock](https://github.com/callstackincubator/simlock) 상태를 메뉴바에서 보여 주는 비공식 macOS 앱입니다.
+English · [한국어](README.ko.md)
+
+An unofficial macOS menu bar app that monitors [Simlock](https://github.com/callstackincubator/simlock) across multiple Macs.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/popover-dark.png">
-  <img src="docs/images/popover-light.png" width="340" alt="기기별 리스 현황과 대기열을 표시한 SimlockBar 팝오버">
+  <img src="docs/images/popover-light.png" width="340" alt="SimlockBar popover showing leased devices and waiting queue per Mac">
 </picture>
 
-- 기기별 리스 현황
-- 리스 중인 세션의 제목과 리스 기간
-- 대기열과 대기 중인 세션
+- Active lease status per machine
+- Session titles and lease durations
+- Waiting queues and queued sessions
+- Localized in English, Korean, Simplified Chinese, Traditional Chinese, and Japanese
 
-## 설치
+## Installation
 
-1. [SimlockBar.dmg](https://github.com/SwiftyJunnos/SimlockBar/releases/latest/download/SimlockBar.dmg)를 내려받아 엽니다.
-2. SimlockBar를 Applications 폴더로 옮긴 뒤 실행합니다.
+1. Download and open [SimlockBar.dmg](https://github.com/SwiftyJunnos/SimlockBar/releases/latest/download/SimlockBar.dmg).
+2. Drag SimlockBar into your Applications folder and launch it.
 
-새 버전은 자동으로 내려받습니다. 팝오버에서 **업데이트하고 다시 시작**을 누르거나 앱을 종료하면 설치됩니다.
+New releases download automatically. Click **Update & Restart** in the popover, or quit the app to install.
 
-macOS 13 이상이 필요합니다. 소스에서 빌드하려면 Swift 6 이상을 설치하고 아래 명령을 실행하세요.
+Requires macOS 13 or later. To build from source, install Swift 6 or later and run:
 
 ```bash
 git clone https://github.com/SwiftyJunnos/SimlockBar.git
@@ -27,12 +30,12 @@ cd SimlockBar
 open ~/Applications/SimlockBar.app
 ```
 
-## 기기 추가
+## Adding Machines
 
-이 Mac은 자동으로 연결됩니다. 다른 Mac은 **설정… → 기기 추가**에서 HTTP나 SSH로 연결하세요.
+This Mac connects automatically. To monitor other Macs, open **Settings… → Add Machine** and connect over HTTP or SSH.
 
-직접 입력한 토큰은 `~/.config/simlock-menubar/config.json`에 평문으로 저장됩니다. 원하지 않으면 토큰 파일을 지정하세요.
+Tokens entered directly are stored in plain text in `~/.config/simlock-menubar/config.json`. Specify a token file instead if you prefer not to store them there.
 
-## 라이선스
+## License
 
 [MIT](LICENSE)

@@ -49,6 +49,13 @@ rm -rf "$SPARKLE/XPCServices" "$SPARKLE/Versions/B/XPCServices"
 cp "$ROOT_DIR/Resources/AppIcon.icns" "$BUILD_APP/Contents/Resources/AppIcon.icns"
 cp "$ROOT_DIR/LICENSE" "$BUILD_APP/Contents/Resources/LICENSE.txt"
 cp "$ROOT_DIR/.build/artifacts/sparkle/Sparkle/LICENSE" "$BUILD_APP/Contents/Resources/Sparkle-LICENSE.txt"
+for lang in en ko zh-Hans zh-Hant ja; do
+  mkdir -p "$BUILD_APP/Contents/Resources/${lang}.lproj"
+  cp "$ROOT_DIR/Sources/SimlockBarCore/Resources/${lang}.lproj/Localizable.strings" \
+    "$BUILD_APP/Contents/Resources/${lang}.lproj/Localizable.strings"
+  cp "$ROOT_DIR/Resources/${lang}.lproj/InfoPlist.strings" \
+    "$BUILD_APP/Contents/Resources/${lang}.lproj/InfoPlist.strings"
+done
 
 UPDATE_KEYS=""
 if [[ -n "$SPARKLE_FEED_URL" ]]; then
@@ -69,7 +76,15 @@ cat > "$BUILD_APP/Contents/Info.plist" <<PLIST
 <plist version="1.0">
 <dict>
   <key>CFBundleDevelopmentRegion</key>
-  <string>ko</string>
+  <string>en</string>
+  <key>CFBundleLocalizations</key>
+  <array>
+    <string>en</string>
+    <string>ko</string>
+    <string>zh-Hans</string>
+    <string>zh-Hant</string>
+    <string>ja</string>
+  </array>
   <key>CFBundleExecutable</key>
   <string>SimlockBar</string>
   <key>CFBundleIdentifier</key>
@@ -96,7 +111,7 @@ cat > "$BUILD_APP/Contents/Info.plist" <<PLIST
   <true/>
 ${UPDATE_KEYS}
   <key>NSLocalNetworkUsageDescription</key>
-  <string>다른 Mac의 Simlock 상태를 가져옵니다.</string>
+  <string>Fetches Simlock status from other Macs on your local network.</string>
   <!-- Simlock serves plain HTTP, and the user chooses the host. ATS blocks every host but localhost otherwise. -->
   <key>NSAppTransportSecurity</key>
   <dict>

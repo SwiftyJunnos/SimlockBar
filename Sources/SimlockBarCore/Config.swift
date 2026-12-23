@@ -21,7 +21,7 @@ public struct MonitorConfig: Codable, Equatable, Sendable {
         self.targets = targets
     }
 
-    public static let `default` = MonitorConfig()
+    public static var `default`: MonitorConfig { MonitorConfig() }
 }
 
 public enum TargetKind: String, Codable, Equatable, Sendable {
@@ -85,13 +85,15 @@ public struct TargetConfig: Codable, Equatable, Identifiable, Sendable {
         self.sshResolveT3Titles = sshResolveT3Titles
     }
 
-    public static let defaultLocal = TargetConfig(
-        id: "local",
-        name: "이 Mac",
-        shortName: nil,
-        kind: .localAuto,
-        enabled: true
-    )
+    public static var defaultLocal: TargetConfig {
+        TargetConfig(
+            id: "local",
+            name: L10n.string("config.default_local_name"),
+            shortName: nil,
+            kind: .localAuto,
+            enabled: true
+        )
+    }
 
     public func resolvedToken() -> String? {
         if let token, !token.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
@@ -151,7 +153,7 @@ public enum ConfigStore {
             }
             return (config, nil)
         } catch {
-            return (.default, "설정 파일 파싱 실패 (\(url.lastPathComponent)): \(error.localizedDescription)")
+            return (.default, L10n.format("config.parse_error", url.lastPathComponent, error.localizedDescription))
         }
     }
 

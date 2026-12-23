@@ -70,7 +70,7 @@ struct PopoverContentView: View {
                 .controlSize(.small)
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 40)
-                .accessibilityLabel("Simlock 상태를 불러오는 중")
+                .accessibilityLabel(L10n.string("popover.loading.accessibility"))
         }
     }
 
@@ -81,8 +81,8 @@ struct PopoverContentView: View {
             if machines.isEmpty {
                 UnavailableSection(
                     title: target.name,
-                    status: "워커 없음",
-                    detail: "Gateway에 연결된 Simlock 워커가 없습니다."
+                    status: L10n.string("popover.no_workers.status"),
+                    detail: L10n.string("popover.no_workers.detail")
                 )
             }
 
@@ -99,7 +99,7 @@ struct PopoverContentView: View {
             if !gatewayQueue.isEmpty {
                 sectionDivider
                 QueueList(
-                    title: "배정할 기기를 찾는 중 \(gatewayQueue.count)",
+                    title: L10n.format("popover.gateway_queue.title", Int64(gatewayQueue.count)),
                     queue: gatewayQueue,
                     now: viewModel.now,
                     copiedItemID: viewModel.copiedItemID,
@@ -109,7 +109,7 @@ struct PopoverContentView: View {
             }
 
         case .offline(let message):
-            UnavailableSection(title: target.name, status: "연결 안 됨", detail: message)
+            UnavailableSection(title: target.name, status: L10n.string("popover.offline.status"), detail: message)
         }
     }
 
@@ -119,12 +119,12 @@ struct PopoverContentView: View {
 
     private var emptyTargetsView: some View {
         VStack(spacing: 4) {
-            Text("모니터링하는 기기가 없습니다")
+            Text(L10n.string("popover.empty.title"))
                 .font(.headline)
-            Text("설정에서 기기를 추가하거나 켜세요.")
+            Text(L10n.string("popover.empty.subtitle"))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
-            Button("설정 열기", action: openSettingsWindow)
+            Button(L10n.string("popover.empty.open_settings"), action: openSettingsWindow)
                 .padding(.top, 8)
         }
         .frame(maxWidth: .infinity)
@@ -134,16 +134,16 @@ struct PopoverContentView: View {
     private func updateView(_ update: AppUpdater.PendingUpdate) -> some View {
         HStack {
             Label {
-                Text("새 버전 \(update.version)")
+                Text(L10n.format("popover.update.new_version", update.version))
             } icon: {
                 Image(systemName: "arrow.down.circle.fill").foregroundStyle(.blue)
             }
             Spacer()
             switch update {
             case .readyToInstall:
-                Button("업데이트하고 다시 시작", action: updater.installPendingUpdate)
+                Button(L10n.string("popover.update.install_and_restart"), action: updater.installPendingUpdate)
             case .needsConfirmation:
-                Button("업데이트…", action: updater.installPendingUpdate)
+                Button(L10n.string("popover.update.button"), action: updater.installPendingUpdate)
             }
         }
         .font(.subheadline)
@@ -166,9 +166,9 @@ struct PopoverContentView: View {
 
     private var footerView: some View {
         HStack(spacing: 2) {
-            footerButton("콘솔 열기", action: viewModel.openConsole)
+            footerButton(L10n.string("popover.footer.open_console"), action: viewModel.openConsole)
                 .help(viewModel.config.consoleURL)
-            footerButton("설정…", action: openSettingsWindow)
+            footerButton(L10n.string("popover.footer.settings"), action: openSettingsWindow)
 
             Spacer(minLength: 8)
 
@@ -191,10 +191,10 @@ struct PopoverContentView: View {
                 .hoverHighlight()
             }
             .buttonStyle(.plain)
-            .help("지금 새로고침 (\(Int(viewModel.config.pollIntervalSeconds))초마다 자동 갱신)")
-            .accessibilityLabel("지금 새로고침")
+            .help(L10n.format("popover.footer.refresh.help", Int64(viewModel.config.pollIntervalSeconds)))
+            .accessibilityLabel(L10n.string("popover.footer.refresh.accessibility"))
 
-            footerButton("종료", action: viewModel.quit)
+            footerButton(L10n.string("popover.footer.quit"), action: viewModel.quit)
         }
         .foregroundStyle(.secondary)
         .padding(.horizontal, PopoverMetrics.margin - PopoverMetrics.rowInset)
@@ -252,14 +252,14 @@ private struct MachineSection: View {
                     }
                 }
             } else if isConnected && capacity.running > 0 {
-                Text("세션 정보를 보려면 admin 토큰이 필요합니다.")
+                Text(L10n.string("popover.machine.admin_token_required"))
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
             }
 
             if !machine.queue.isEmpty {
                 QueueList(
-                    title: "대기 \(machine.queue.count)",
+                    title: L10n.format("popover.machine.queue_title", Int64(machine.queue.count)),
                     queue: machine.queue,
                     now: now,
                     copiedItemID: copiedItemID,
@@ -278,13 +278,13 @@ private struct MachineSection: View {
             Spacer(minLength: 0)
             switch machine.connection {
             case .connected:
-                Text("\(capacity.maxRunning)개 중 \(capacity.running)개 리스 중")
+                Text(L10n.format("popover.machine.leased_summary", Int64(capacity.running), Int64(capacity.maxRunning)))
                     .monospacedDigit()
                     .fixedSize()
             case .disconnected:
-                StatusLabel(text: "연결 끊김", systemImage: "xmark.circle.fill", tint: .red)
+                StatusLabel(text: L10n.string("popover.machine.disconnected"), systemImage: "xmark.circle.fill", tint: .red)
             case .incompatible:
-                StatusLabel(text: "버전이 맞지 않음", systemImage: "xmark.circle.fill", tint: .red)
+                StatusLabel(text: L10n.string("popover.machine.incompatible"), systemImage: "xmark.circle.fill", tint: .red)
             }
         }
     }
@@ -296,8 +296,8 @@ private struct MachineSection: View {
                     .help(platformLimitText)
             }
             if machine.drained {
-                StatusLabel(text: "새 리스 중지", systemImage: "pause.circle.fill", tint: .orange)
-                    .help("이 워커는 새 리스를 받지 않습니다 (drained).")
+                StatusLabel(text: L10n.string("popover.machine.drained"), systemImage: "pause.circle.fill", tint: .orange)
+                    .help(L10n.string("popover.machine.drained.help"))
             }
 
             Spacer(minLength: 0)
@@ -306,10 +306,10 @@ private struct MachineSection: View {
                 Text("CPU \(Int(cpu.rounded()))%")
             }
             if let load = machine.load, let available = load.availableMemoryGiB {
-                let text = String(format: "여유 메모리 %.1fGB", available)
+                let text = L10n.format("popover.machine.free_memory", available)
                 if load.hasPressureWarning {
                     StatusLabel(text: text, systemImage: "exclamationmark.triangle.fill", tint: .orange)
-                        .help("메모리가 부족해 새 기기 준비가 늦어질 수 있습니다.")
+                        .help(L10n.string("popover.machine.memory_warning.help"))
                 } else {
                     Text(text)
                 }
@@ -334,8 +334,10 @@ private struct MachineSection: View {
     }
 
     private var platformLimitText: String {
-        "플랫폼별 실행 한도: "
-            + platformQuotas.map { "\($0.name) \($0.quota.maxRunning)개" }.joined(separator: ", ")
+        let items = platformQuotas
+            .map { L10n.format("popover.machine.platform_limit_item", $0.name, Int64($0.quota.maxRunning)) }
+            .joined(separator: ", ")
+        return L10n.format("popover.machine.platform_limits", items)
     }
 }
 
@@ -450,11 +452,11 @@ private struct LeaseRow: View {
         let device = [lease.deviceModel, osText, lease.mode].compactMap { $0 }.joined(separator: " · ")
         var lines = [device]
         if let label = lease.secondaryLabel { lines.append(label) }
-        lines.append("리스 시작 \(Self.clock.string(from: lease.grantedAt))")
+        lines.append(L10n.format("popover.lease.started_at", Self.clock.string(from: lease.grantedAt)))
         if let deadline = lease.ttlDeadline {
-            lines.append("갱신하지 않으면 \(Self.clock.string(from: deadline))에 만료")
+            lines.append(L10n.format("popover.lease.expires_at", Self.clock.string(from: deadline)))
         }
-        lines.append("클릭하면 세션 제목과 리스 ID를 복사합니다.")
+        lines.append(L10n.string("popover.lease.copy_help"))
         return lines.joined(separator: "\n")
     }
 
@@ -487,13 +489,15 @@ private struct QueueList: View {
                         duration: DurationFormatter.formatElapsed(from: item.createdAt, to: now),
                         notice: nil,
                         isCopied: copiedItemID == item.id,
-                        help: "클릭하면 세션 제목과 요청 ID를 복사합니다.",
+                        help: L10n.string("popover.queue.copy_help"),
                         action: { onCopy("\(item.session.displayTitle) (\(item.id))", item.id) }
                     ) {
                         Text("\(item.position ?? index + 1)")
                             .monospacedDigit()
                             .foregroundStyle(.secondary)
-                            .accessibilityLabel("대기 순서 \(item.position ?? index + 1)번")
+                            .accessibilityLabel(
+                                L10n.format("popover.queue.position.accessibility", Int64(item.position ?? index + 1))
+                            )
                     }
                 }
             }
@@ -524,7 +528,7 @@ private struct SessionRow<Leading: View>: View {
                             .lineLimit(2)
                             .multilineTextAlignment(.leading)
                         Spacer(minLength: 0)
-                        Text(isCopied ? "복사됨" : duration)
+                        Text(isCopied ? L10n.string("popover.row.copied") : duration)
                             .foregroundStyle(isCopied ? .secondary : .primary)
                             .fixedSize()
                     }

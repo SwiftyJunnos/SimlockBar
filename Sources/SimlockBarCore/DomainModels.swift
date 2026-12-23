@@ -155,9 +155,9 @@ public struct LeaseInfo: Identifiable, Equatable, Sendable {
     public func expiryNotice(at now: Date) -> String? {
         guard let ttlDeadline else { return nil }
         let remaining = ttlDeadline.timeIntervalSince(now)
-        if remaining <= 0 { return "만료 임박" }
+        if remaining <= 0 { return L10n.string("lease.expiring_soon") }
         guard remaining <= 5 * 60 else { return nil }
-        return "\(DurationFormatter.formatRemaining(until: ttlDeadline, from: now)) 후 만료"
+        return L10n.format("lease.expires_in", DurationFormatter.formatRemaining(until: ttlDeadline, from: now))
     }
 }
 
@@ -201,21 +201,21 @@ public struct QueueInfo: Identifiable, Equatable, Sendable {
         guard let reasonCode else { return nil }
         switch reasonCode {
         case "global-running-limit":
-            return "전역 실행 한도"
+            return L10n.string("queue.reason.global_running_limit")
         case "platform-running-limit":
-            return "플랫폼 한도"
+            return L10n.string("queue.reason.platform_running_limit")
         case "device-limit":
-            return "기기 수 한도"
+            return L10n.string("queue.reason.device_limit")
         case "memory-pressure":
-            return "메모리 압박"
+            return L10n.string("queue.reason.memory_pressure")
         case "ram-budget":
-            return "RAM 예산"
+            return L10n.string("queue.reason.ram_budget")
         case "no-free-physical":
-            return "실기기 대기"
+            return L10n.string("queue.reason.no_free_physical")
         case "behind-earlier-request":
-            return "선행 요청 대기"
+            return L10n.string("queue.reason.behind_earlier_request")
         case "waiting-for-device":
-            return "기기 준비 중"
+            return L10n.string("queue.reason.waiting_for_device")
         default:
             return reasonCode
         }
@@ -386,33 +386,33 @@ public enum DurationFormatter {
         let seconds = totalSeconds % 60
 
         if days > 0 {
-            return "\(days)일 \(hours)시간"
+            return L10n.format("duration.days_hours", Int64(days), Int64(hours))
         }
         if hours > 0 {
-            return "\(hours)시간 \(minutes)분"
+            return L10n.format("duration.hours_minutes", Int64(hours), Int64(minutes))
         }
         if minutes > 0 {
-            return "\(minutes)분"
+            return L10n.format("duration.minutes", Int64(minutes))
         }
-        return "\(seconds)초"
+        return L10n.format("duration.seconds", Int64(seconds))
     }
 
     public static func formatRemaining(until deadline: Date, from now: Date) -> String {
         let remainingSeconds = Int(deadline.timeIntervalSince(now))
         if remainingSeconds <= 0 {
-            return "만료 임박"
+            return L10n.string("lease.expiring_soon")
         }
         let hours = remainingSeconds / 3_600
         let minutes = (remainingSeconds % 3_600) / 60
         let seconds = remainingSeconds % 60
 
         if hours > 0 {
-            return "\(hours)시간 \(minutes)분"
+            return L10n.format("duration.hours_minutes", Int64(hours), Int64(minutes))
         }
         if minutes > 0 {
-            return "\(minutes)분"
+            return L10n.format("duration.minutes", Int64(minutes))
         }
-        return "\(seconds)초"
+        return L10n.format("duration.seconds", Int64(seconds))
     }
 }
 
@@ -425,7 +425,7 @@ public enum MenuBarFormatter {
 
         if machines.isEmpty {
             if snapshot.offlineTargetCount > 0 {
-                return "오프라인"
+                return L10n.string("menu.offline")
             }
             return "0/0"
         }
@@ -442,7 +442,12 @@ public enum MenuBarFormatter {
                 return "\(m.shortName) \(m.capacity.running)/\(m.capacity.maxRunning)"
             }.joined(separator: " · ")
         } else {
-            base = "\(snapshot.totalRunning)/\(snapshot.totalMaxRunning) (\(machines.count)대)"
+            base = L10n.format(
+                "menu.aggregate_machines",
+                Int64(snapshot.totalRunning),
+                Int64(snapshot.totalMaxRunning),
+                Int64(machines.count)
+            )
         }
 
         var parts = [base]

@@ -1,0 +1,166 @@
+"app.settings_window.title" = "SimlockBar Settings";
+
+"common.cancel" = "Cancel";
+
+"config.default_local_name" = "This Mac";
+"config.parse_error" = "Failed to parse config file (%1$@): %2$@";
+"config.save_error" = "Failed to save settings: %@";
+
+"login_item.error" = "Failed to update launch at login: %@";
+
+"menu.offline" = "Offline";
+"menu.aggregate_machines" = "%1$lld/%2$lld (%3$lld Macs)";
+
+"duration.days_hours" = "%1$lldd %2$lldh";
+"duration.hours_minutes" = "%1$lldh %2$lldm";
+"duration.minutes" = "%lldm";
+"duration.seconds" = "%llds";
+
+"lease.expiring_soon" = "Expiring soon";
+"lease.expires_in" = "Expires in %@";
+"lease.proxy_fallback" = "Proxy lease (%@)";
+"lease.gateway_fallback" = "Gateway lease (%@)";
+
+"queue.reason.global_running_limit" = "Global running limit";
+"queue.reason.platform_running_limit" = "Platform limit";
+"queue.reason.device_limit" = "Device limit";
+"queue.reason.memory_pressure" = "Memory pressure";
+"queue.reason.ram_budget" = "RAM budget";
+"queue.reason.no_free_physical" = "Waiting for physical device";
+"queue.reason.behind_earlier_request" = "Behind earlier request";
+"queue.reason.waiting_for_device" = "Preparing device";
+
+"error.socket.not_found" = "Simlock socket not found (%@)";
+"error.socket.create_failed" = "Failed to create socket (errno %d)";
+"error.socket.connect_failed" = "Failed to connect to Simlock daemon (%1$@, errno %2$d)";
+"error.socket.write_failed" = "Failed to write to socket (errno %d)";
+"error.socket.read_failed" = "Failed to read from socket (errno %d)";
+"error.socket.unexpected_eof" = "Simlock daemon closed the connection";
+"error.socket.invalid_frame" = "Invalid Simlock response format: %@";
+
+"error.fetch.empty_socket_path" = "Socket path is empty";
+"error.fetch.missing_url" = "URL is not configured";
+"error.fetch.invalid_url" = "Invalid URL: %@";
+"error.fetch.no_http_response" = "No HTTP response";
+"error.fetch.http_auth_failed" = "Authentication failed (HTTP %d) — check your token";
+"error.fetch.missing_ssh_host" = "SSH host is not configured";
+
+"error.ssh.host_key_changed" = "Connection blocked because the remote host key changed. If you reinstalled the machine, remove the old key from ~/.ssh/known_hosts.";
+"error.ssh.host_key_verification_failed" = "Host key verification failed. Check ~/.ssh/known_hosts.";
+"error.ssh.auth_failed" = "SSH authentication failed. Check your public key or SSH agent configuration.";
+"error.ssh.exit_code" = "SSH exited with code %d";
+
+"popover.loading.accessibility" = "Loading Simlock status";
+"popover.stale_notice" = "Updated %@ ago";
+"popover.no_workers.status" = "No workers";
+"popover.no_workers.detail" = "No Simlock workers are connected to the Gateway.";
+"popover.gateway_queue.title" = "Finding a device %lld";
+"popover.offline.status" = "Not connected";
+"popover.empty.title" = "No machines being monitored";
+"popover.empty.subtitle" = "Add or enable a machine in Settings.";
+"popover.empty.open_settings" = "Open Settings";
+"popover.update.new_version" = "New version %@";
+"popover.update.install_and_restart" = "Update & Restart";
+"popover.update.button" = "Update…";
+"popover.footer.open_console" = "Open Console";
+"popover.footer.settings" = "Settings…";
+"popover.footer.refresh.help" = "Refresh now (auto-refreshes every %llds)";
+"popover.footer.refresh.accessibility" = "Refresh now";
+"popover.footer.quit" = "Quit";
+
+"popover.machine.admin_token_required" = "An admin token is required to view session details.";
+"popover.machine.queue_title" = "Queued %lld";
+"popover.machine.leased_summary" = "%1$lld of %2$lld leased";
+"popover.machine.disconnected" = "Disconnected";
+"popover.machine.incompatible" = "Incompatible version";
+"popover.machine.drained" = "Drained";
+"popover.machine.drained.help" = "This worker is not accepting new leases (drained).";
+"popover.machine.free_memory" = "Free %.1fGB";
+"popover.machine.memory_warning.help" = "Low memory may slow down preparing new devices.";
+"popover.machine.platform_limits" = "Platform running limits: %@";
+"popover.machine.platform_limit_item" = "%1$@ %2$lld";
+
+"popover.lease.started_at" = "Leased at %@";
+"popover.lease.expires_at" = "Expires at %@ if not renewed";
+"popover.lease.copy_help" = "Click to copy the session title and lease ID.";
+"popover.queue.copy_help" = "Click to copy the session title and request ID.";
+"popover.queue.position.accessibility" = "Queue position %lld";
+"popover.row.copied" = "Copied";
+
+"connection.connected_no_workers" = "Connected · No workers connected";
+"connection.connected" = "Connected";
+"connection.worker_count" = "%lld workers";
+
+"settings.targets.empty" = "No machines configured.";
+"settings.targets.header" = "Machines";
+"settings.targets.add" = "Add Machine";
+"settings.targets.footer" = "A single “Local Auto” machine shows all workers connected to this Mac’s Gateway.";
+"settings.targets.delete_confirm.title" = "Delete “%@”?";
+"settings.targets.delete_confirm.message" = "Only removes the connection saved in SimlockBar. Simlock on the machine is untouched.";
+"settings.targets.delete_confirm.confirm" = "Delete";
+
+"settings.target.short_name.help" = "Name shown in the menu bar";
+"settings.target.menu.edit" = "Edit…";
+"settings.target.menu.test" = "Test Connection";
+"settings.target.menu.move_up" = "Move Up";
+"settings.target.menu.move_down" = "Move Down";
+"settings.target.menu.delete" = "Delete…";
+"settings.target.menu.help" = "Edit, test connection, reorder, or delete";
+"settings.target.menu.accessibility" = "Actions for %@";
+"settings.target.monitor_toggle" = "Monitor %@";
+"settings.target.testing" = "Testing connection…";
+
+"settings.editor.edit_title" = "Edit Machine";
+"settings.editor.name" = "Name";
+"settings.editor.short_name" = "Menu Bar Name";
+"settings.editor.short_name.prompt" = "Auto-shortened if empty";
+"settings.editor.kind" = "Connection";
+"settings.editor.add_button" = "Add";
+"settings.editor.save_button" = "Save";
+"settings.editor.socket_path" = "Socket Path";
+"settings.editor.url" = "URL";
+"settings.editor.auth" = "Authentication";
+"settings.editor.auth.token" = "Enter Token";
+"settings.editor.auth.token_file" = "Token File";
+"settings.editor.token" = "Token";
+"settings.editor.token.help" = "Generate a token on that machine using simlock token.";
+"settings.editor.ssh_host" = "Host";
+"settings.editor.ssh_use_gateway" = "Show all workers connected to Gateway";
+"settings.editor.ssh_use_gateway.help" = "Runs simlock status with --gateway on the remote machine.";
+"settings.editor.ssh_resolve_t3" = "Look up remote T3 thread titles (optional)";
+"settings.editor.ssh_resolve_t3.help" = "If T3 Code is installed on the remote Mac, resolves thread titles by session ID. Skips automatically if no database is found.";
+"settings.editor.choose_file" = "Choose…";
+"settings.editor.choose_file_title" = "Choose %@";
+
+"settings.general.header" = "General";
+"settings.general.launch_at_login" = "Launch at login";
+"settings.general.poll_interval" = "Refresh Interval";
+"settings.general.poll_interval.seconds" = "%@ seconds";
+"settings.general.console_url" = "Simlock Console URL";
+"settings.general.console_url.invalid" = "Enter a URL starting with http:// or https://.";
+
+"settings.advanced.header" = "Advanced";
+"settings.advanced.session_titles" = "External Session Titles (Optional)";
+"settings.advanced.session_titles.default_summary" = "Shows Simlock --label by default.";
+"settings.advanced.session_titles.detected" = "Detected locally: %@";
+"settings.advanced.t3_database" = "T3 Code Database";
+"settings.advanced.claude_projects" = "Claude Sessions Folder";
+"settings.advanced.leave_empty_prompt" = "Leave empty to disable";
+"settings.advanced.reset_paths" = "Reset to Default Paths";
+"settings.advanced.config_file" = "Config File";
+"settings.advanced.show_in_finder" = "Show in Finder";
+
+"settings.updates.header" = "Updates";
+"settings.updates.auto" = "Automatically update";
+"settings.updates.version" = "Version %@";
+"settings.updates.check" = "Check for Updates…";
+
+"target_kind.local_auto" = "Local Auto";
+"target_kind.local_gateway" = "Local Gateway";
+"target_kind.local_worker" = "Local Worker";
+"target_kind.http" = "Remote HTTP";
+"target_kind.ssh" = "Remote SSH";
+"target_kind.socket" = "Unix Socket";
+"target_kind.local_auto.help" = "Shows all workers connected to this Mac’s Gateway. Falls back to the local Worker if none are connected.";
+"target_kind.local_gateway.help" = "Connects to this Mac’s Gateway socket (~/.simlock/gateway/daemon.sock).";
+"target_kind.local_worker.help" = "Connects to this Mac’s Worker socket (~/.simlock/daemon.sock).";

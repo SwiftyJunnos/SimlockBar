@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import SimlockBarCore
 import SwiftUI
 
 struct SimlockBarApp: App {
@@ -16,7 +17,7 @@ struct SimlockBarApp: App {
         }
         .menuBarExtraStyle(.window)
 
-        Window("SimlockBar 설정", id: Self.settingsWindowID) {
+        Window(L10n.string("app.settings_window.title"), id: Self.settingsWindowID) {
             SettingsView(viewModel: viewModel, updater: updater)
         }
         .windowResizability(.contentSize)

@@ -1,0 +1,166 @@
+"app.settings_window.title" = "SimlockBar 設定";
+
+"common.cancel" = "キャンセル";
+
+"config.default_local_name" = "この Mac";
+"config.parse_error" = "設定ファイルの解析に失敗しました（%1$@）: %2$@";
+"config.save_error" = "設定の保存に失敗しました: %@";
+
+"login_item.error" = "ログイン時起動の設定に失敗しました: %@";
+
+"menu.offline" = "オフライン";
+"menu.aggregate_machines" = "%1$lld/%2$lld (%3$lld台)";
+
+"duration.days_hours" = "%1$lld日%2$lld時間";
+"duration.hours_minutes" = "%1$lld時間%2$lld分";
+"duration.minutes" = "%lld分";
+"duration.seconds" = "%lld秒";
+
+"lease.expiring_soon" = "まもなく期限切れ";
+"lease.expires_in" = "あと%@で期限切れ";
+"lease.proxy_fallback" = "プロキシリース (%@)";
+"lease.gateway_fallback" = "ゲートウェイリース (%@)";
+
+"queue.reason.global_running_limit" = "全体実行上限";
+"queue.reason.platform_running_limit" = "プラットフォーム上限";
+"queue.reason.device_limit" = "デバイス数上限";
+"queue.reason.memory_pressure" = "メモリ負荷";
+"queue.reason.ram_budget" = "RAM 上限";
+"queue.reason.no_free_physical" = "実機待ち";
+"queue.reason.behind_earlier_request" = "先行リクエスト待ち";
+"queue.reason.waiting_for_device" = "デバイス準備中";
+
+"error.socket.not_found" = "Simlock ソケットが見つかりません (%@)";
+"error.socket.create_failed" = "ソケットの作成に失敗しました (errno %d)";
+"error.socket.connect_failed" = "Simlock デーモンへの接続に失敗しました (%1$@, errno %2$d)";
+"error.socket.write_failed" = "ソケットへの書き込みに失敗しました (errno %d)";
+"error.socket.read_failed" = "ソケット応答の読み取りに失敗しました (errno %d)";
+"error.socket.unexpected_eof" = "Simlock デーモンが接続を閉じました";
+"error.socket.invalid_frame" = "Simlock 応答形式エラー: %@";
+
+"error.fetch.empty_socket_path" = "ソケットパスが空です";
+"error.fetch.missing_url" = "URL が設定されていません";
+"error.fetch.invalid_url" = "無効な URL: %@";
+"error.fetch.no_http_response" = "HTTP 応答がありません";
+"error.fetch.http_auth_failed" = "認証に失敗しました (HTTP %d) — トークンを確認してください";
+"error.fetch.missing_ssh_host" = "SSH ホストが設定されていません";
+
+"error.ssh.host_key_changed" = "リモートホスト鍵が変更されたため接続をブロックしました。マシンを再インストールした場合は ~/.ssh/known_hosts から古い鍵を削除してください。";
+"error.ssh.host_key_verification_failed" = "ホスト鍵の確認に失敗しました。~/.ssh/known_hosts を確認してください。";
+"error.ssh.auth_failed" = "SSH 認証に失敗しました。公開鍵認証や SSH エージェントの設定を確認してください。";
+"error.ssh.exit_code" = "SSH 終了コード %d";
+
+"popover.loading.accessibility" = "Simlock ステータスを読み込み中";
+"popover.stale_notice" = "%@前の情報";
+"popover.no_workers.status" = "ワーカーなし";
+"popover.no_workers.detail" = "Gateway に接続されている Simlock ワーカーがありません。";
+"popover.gateway_queue.title" = "割り当て先を検索中 %lld";
+"popover.offline.status" = "未接続";
+"popover.empty.title" = "監視中のマシンがありません";
+"popover.empty.subtitle" = "設定からマシンを追加するか有効にしてください。";
+"popover.empty.open_settings" = "設定を開く";
+"popover.update.new_version" = "新しいバージョン %@";
+"popover.update.install_and_restart" = "アップデートして再起動";
+"popover.update.button" = "アップデート…";
+"popover.footer.open_console" = "コンソールを開く";
+"popover.footer.settings" = "設定…";
+"popover.footer.refresh.help" = "今すぐ更新（%lld秒ごとに自動更新）";
+"popover.footer.refresh.accessibility" = "今すぐ更新";
+"popover.footer.quit" = "終了";
+
+"popover.machine.admin_token_required" = "セッション情報を表示するには admin トークンが必要です。";
+"popover.machine.queue_title" = "待機 %lld";
+"popover.machine.leased_summary" = "%1$lld/%2$lld リース中";
+"popover.machine.disconnected" = "切断済み";
+"popover.machine.incompatible" = "バージョン不一致";
+"popover.machine.drained" = "新規停止";
+"popover.machine.drained.help" = "このワーカーは新しいリースを受け付けていません（drained）。";
+"popover.machine.free_memory" = "空き %.1fGB";
+"popover.machine.memory_warning.help" = "メモリ不足により新しいデバイスの準備が遅くなることがあります。";
+"popover.machine.platform_limits" = "プラットフォーム別実行上限: %@";
+"popover.machine.platform_limit_item" = "%1$@ %2$lld";
+
+"popover.lease.started_at" = "リース開始 %@";
+"popover.lease.expires_at" = "更新しない場合 %@ に期限切れ";
+"popover.lease.copy_help" = "クリックしてセッションタイトルとリース ID をコピーします。";
+"popover.queue.copy_help" = "クリックしてセッションタイトルとリクエスト ID をコピーします。";
+"popover.queue.position.accessibility" = "待機順 %lld 番";
+"popover.row.copied" = "コピー済み";
+
+"connection.connected_no_workers" = "接続済み · 接続中のワーカーなし";
+"connection.connected" = "接続済み";
+"connection.worker_count" = "ワーカー %lld 台";
+
+"settings.targets.empty" = "登録されたマシンがありません。";
+"settings.targets.header" = "マシン";
+"settings.targets.add" = "マシンを追加";
+"settings.targets.footer" = "「ローカル自動」マシン1つで、この Mac の Gateway に接続されたすべてのワーカーを表示します。";
+"settings.targets.delete_confirm.title" = "「%@」を削除しますか？";
+"settings.targets.delete_confirm.message" = "SimlockBar に保存された接続情報のみを削除します。マシン側の Simlock には影響しません。";
+"settings.targets.delete_confirm.confirm" = "削除";
+
+"settings.target.short_name.help" = "メニューバーに表示される名前";
+"settings.target.menu.edit" = "編集…";
+"settings.target.menu.test" = "接続テスト";
+"settings.target.menu.move_up" = "上へ移動";
+"settings.target.menu.move_down" = "下へ移動";
+"settings.target.menu.delete" = "削除…";
+"settings.target.menu.help" = "編集、接続テスト、並べ替え、削除";
+"settings.target.menu.accessibility" = "%@ の操作";
+"settings.target.monitor_toggle" = "%@ を監視";
+"settings.target.testing" = "接続を確認中…";
+
+"settings.editor.edit_title" = "マシンを編集";
+"settings.editor.name" = "名前";
+"settings.editor.short_name" = "メニューバー名";
+"settings.editor.short_name.prompt" = "空欄の場合は自動短縮";
+"settings.editor.kind" = "接続方式";
+"settings.editor.add_button" = "追加";
+"settings.editor.save_button" = "保存";
+"settings.editor.socket_path" = "ソケットパス";
+"settings.editor.url" = "URL";
+"settings.editor.auth" = "認証";
+"settings.editor.auth.token" = "トークンを入力";
+"settings.editor.auth.token_file" = "トークンファイル";
+"settings.editor.token" = "トークン";
+"settings.editor.token.help" = "対象マシンで simlock token を実行して発行します。";
+"settings.editor.ssh_host" = "ホスト";
+"settings.editor.ssh_use_gateway" = "Gateway に接続されたすべてのワーカーを表示";
+"settings.editor.ssh_use_gateway.help" = "リモートで simlock status を --gateway オプション付きで実行します。";
+"settings.editor.ssh_resolve_t3" = "リモートの T3 スレッドタイトルを取得（任意）";
+"settings.editor.ssh_resolve_t3.help" = "リモート Mac に T3 Code がインストールされている場合、セッション ID からスレッドタイトルを取得します。DB がなければ自動的にスキップします。";
+"settings.editor.choose_file" = "選択…";
+"settings.editor.choose_file_title" = "%@を選択";
+
+"settings.general.header" = "一般";
+"settings.general.launch_at_login" = "ログイン時に自動的に起動";
+"settings.general.poll_interval" = "更新間隔";
+"settings.general.poll_interval.seconds" = "%@秒";
+"settings.general.console_url" = "Simlock コンソール URL";
+"settings.general.console_url.invalid" = "http:// または https:// で始まる URL を入力してください。";
+
+"settings.advanced.header" = "詳細";
+"settings.advanced.session_titles" = "外部セッションタイトル連携（任意）";
+"settings.advanced.session_titles.default_summary" = "デフォルトでは Simlock の --label を表示します。";
+"settings.advanced.session_titles.detected" = "ローカルで検出: %@";
+"settings.advanced.t3_database" = "T3 Code データベース";
+"settings.advanced.claude_projects" = "Claude セッションフォルダ";
+"settings.advanced.leave_empty_prompt" = "空欄で無効";
+"settings.advanced.reset_paths" = "デフォルトパスに戻す";
+"settings.advanced.config_file" = "設定ファイル";
+"settings.advanced.show_in_finder" = "Finder で表示";
+
+"settings.updates.header" = "アップデート";
+"settings.updates.auto" = "自動的にアップデート";
+"settings.updates.version" = "バージョン %@";
+"settings.updates.check" = "アップデートを確認…";
+
+"target_kind.local_auto" = "ローカル自動";
+"target_kind.local_gateway" = "ローカル Gateway";
+"target_kind.local_worker" = "ローカル Worker";
+"target_kind.http" = "リモート HTTP";
+"target_kind.ssh" = "リモート SSH";
+"target_kind.socket" = "Unix ソケット";
+"target_kind.local_auto.help" = "この Mac の Gateway に接続されたすべてのワーカーを表示します。接続中のワーカーがない場合はローカル Worker を表示します。";
+"target_kind.local_gateway.help" = "この Mac の Gateway ソケット（~/.simlock/gateway/daemon.sock）に接続します。";
+"target_kind.local_worker.help" = "この Mac の Worker ソケット（~/.simlock/daemon.sock）に接続します。";

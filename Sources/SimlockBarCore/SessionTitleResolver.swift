@@ -46,13 +46,13 @@ public enum RequesterIdParser {
         let parsed = parse(inner)
         let shortId = parsed.sessionId.count > 8 ? String(parsed.sessionId.prefix(8)) : parsed.sessionId
         if let runId, runId.hasPrefix("proxy-") {
-            return "프록시 리스 (\(shortId))"
+            return L10n.format("lease.proxy_fallback", shortId)
         }
         if let kind = parsed.agentKind {
             return "\(kind):\(shortId)"
         }
         if gatewayId != nil {
-            return "게이트웨이 리스 (\(shortId))"
+            return L10n.format("lease.gateway_fallback", shortId)
         }
         return shortId
     }

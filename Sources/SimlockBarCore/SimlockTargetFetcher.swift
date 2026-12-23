@@ -102,7 +102,7 @@ public struct SimlockTargetFetcher: Sendable {
 
         case .socket:
             guard let path = target.socketPath, !path.isEmpty else {
-                throw FetchError.misconfigured("socketPath가 비어 있습니다")
+                throw FetchError.misconfigured(L10n.string("error.fetch.empty_socket_path"))
             }
             let payload = try await Task.detached(priority: .utility) {
                 try self.socketClient.fetchStatus(socketPath: path)
@@ -140,14 +140,14 @@ public struct SimlockTargetFetcher: Sendable {
 
     private func fetchHTTP(target: TargetConfig) async throws -> SimlockStatusPayload {
         guard var rawURL = target.url?.trimmingCharacters(in: .whitespacesAndNewlines), !rawURL.isEmpty else {
-            throw FetchError.misconfigured("url이 설정되지 않았습니다")
+            throw FetchError.misconfigured(L10n.string("error.fetch.missing_url"))
         }
         while rawURL.hasSuffix("/") {
             rawURL.removeLast()
         }
         let endpointString = rawURL.hasSuffix("/v1/status") ? rawURL : "\(rawURL)/v1/status"
         guard let url = URL(string: endpointString) else {
-            throw FetchError.misconfigured("잘못된 URL: \(endpointString)")
+            throw FetchError.misconfigured(L10n.format("error.fetch.invalid_url", endpointString))
         }
 
         var request = URLRequest(url: url)
@@ -159,11 +159,11 @@ public struct SimlockTargetFetcher: Sendable {
 
         let (data, response) = try await urlSession.data(for: request)
         guard let http = response as? HTTPURLResponse else {
-            throw FetchError.httpFailed("HTTP 응답 없음")
+            throw FetchError.httpFailed(L10n.string("error.fetch.no_http_response"))
         }
         guard (200..<300).contains(http.statusCode) else {
             if http.statusCode == 401 || http.statusCode == 403 {
-                throw FetchError.httpFailed("인증 실패 (HTTP \(http.statusCode)) — token 확인 필요")
+                throw FetchError.httpFailed(L10n.format("error.fetch.http_auth_failed", Int32(http.statusCode)))
             }
             throw FetchError.httpFailed("HTTP \(http.statusCode)")
         }
@@ -175,7 +175,7 @@ public struct SimlockTargetFetcher: Sendable {
         bypassRemoteTitleCache: Bool
     ) throws -> (SimlockStatusPayload, [String: T3ThreadLookupResult]) {
         guard let host = target.sshHost?.trimmingCharacters(in: .whitespacesAndNewlines), !host.isEmpty else {
-            throw FetchError.misconfigured("sshHost가 설정되지 않았습니다")
+            throw FetchError.misconfigured(L10n.string("error.fetch.missing_ssh_host"))
         }
 
         let subcommand = (target.sshUseGateway == true)
@@ -271,15 +271,15 @@ public struct SimlockTargetFetcher: Sendable {
         if cleaned.contains("REMOTE HOST IDENTIFICATION HAS CHANGED")
             || (cleaned.contains("Host key") && cleaned.contains("has changed"))
         {
-            return "원격 호스트 키가 변경되어 연결을 차단했습니다. 기기를 재설치했다면 ~/.ssh/known_hosts에서 기존 키를 제거하세요."
+            return L10n.string("error.ssh.host_key_changed")
         }
         if cleaned.contains("Host key verification failed") {
-            return "호스트 키 확인에 실패했습니다. ~/.ssh/known_hosts를 확인하세요."
+            return L10n.string("error.ssh.host_key_verification_failed")
         }
         if cleaned.contains("Permission denied") {
-            return "SSH 인증에 실패했습니다. 공개키 인증이나 SSH 에이전트 설정을 확인하세요."
+            return L10n.string("error.ssh.auth_failed")
         }
-        return cleaned.isEmpty ? "SSH 종료 코드 \(exitCode)" : cleaned
+        return cleaned.isEmpty ? L10n.format("error.ssh.exit_code", exitCode) : cleaned
     }
 
     private func runSSH(host: String, remoteCommand: String) throws -> Data {

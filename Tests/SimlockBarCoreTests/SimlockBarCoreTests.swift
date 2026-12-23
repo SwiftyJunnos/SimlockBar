@@ -124,11 +124,15 @@ final class SimlockBarCoreTests: XCTestCase {
         // Deduplicated: `req_worker_dup` appears on worker 0 only, not repeated in gatewayQueue.
         XCTAssertEqual(machines[0].queue.count, 1)
         XCTAssertEqual(machines[0].queue[0].session.displayTitle, "프로필 편집 화면")
-        XCTAssertEqual(machines[0].queue[0].localizedReason, "전역 실행 한도")
+        L10n.withLanguage("ko") {
+            XCTAssertEqual(machines[0].queue[0].localizedReason, "전역 실행 한도")
+        }
 
         XCTAssertEqual(gatewayQueue.count, 1)
         XCTAssertEqual(gatewayQueue[0].id, "req_fleet_only")
-        XCTAssertEqual(gatewayQueue[0].localizedReason, "메모리 압박")
+        L10n.withLanguage("ko") {
+            XCTAssertEqual(gatewayQueue[0].localizedReason, "메모리 압박")
+        }
 
         let snapshot = MonitorSnapshot(
             targets: [TargetStatus(id: "local", name: "이 Mac", shortName: "Air", kind: .localAuto, result: result)],
@@ -214,39 +218,41 @@ final class SimlockBarCoreTests: XCTestCase {
 
     func testDurationAndMenuBarFormatting() {
         let now = Date(timeIntervalSince1970: 10_000)
-        XCTAssertEqual(DurationFormatter.formatElapsed(from: now.addingTimeInterval(-42), to: now), "42초")
-        XCTAssertEqual(DurationFormatter.formatElapsed(from: now.addingTimeInterval(-845), to: now), "14분")
-        XCTAssertEqual(DurationFormatter.formatElapsed(from: now.addingTimeInterval(-5100), to: now), "1시간 25분")
-        XCTAssertEqual(DurationFormatter.formatRemaining(until: now.addingTimeInterval(720), from: now), "12분")
-        XCTAssertEqual(DurationFormatter.formatRemaining(until: now.addingTimeInterval(-5), from: now), "만료 임박")
+        L10n.withLanguage("ko") {
+            XCTAssertEqual(DurationFormatter.formatElapsed(from: now.addingTimeInterval(-42), to: now), "42초")
+            XCTAssertEqual(DurationFormatter.formatElapsed(from: now.addingTimeInterval(-845), to: now), "14분")
+            XCTAssertEqual(DurationFormatter.formatElapsed(from: now.addingTimeInterval(-5100), to: now), "1시간 25분")
+            XCTAssertEqual(DurationFormatter.formatRemaining(until: now.addingTimeInterval(720), from: now), "12분")
+            XCTAssertEqual(DurationFormatter.formatRemaining(until: now.addingTimeInterval(-5), from: now), "만료 임박")
 
-        // Single machine formatting
-        let singleNode = MachineNode(
-            id: "m1", targetId: "local", name: "Sample MacBook Air", shortName: "Air",
-            connection: .connected, drained: false, version: "0.12.0",
-            capacity: CapacitySummary(running: 2, maxRunning: 2),
-            load: nil, leases: [], queue: []
-        )
-        let singleSnap = MonitorSnapshot(
-            targets: [TargetStatus(id: "local", name: "이 Mac", shortName: "Air", kind: .localAuto, result: .online(machines: [singleNode], gatewayQueue: [], daemonMode: "worker"))],
-            updatedAt: now
-        )
-        XCTAssertEqual(MenuBarFormatter.format(snapshot: singleSnap), "2/2")
-
-        // 4+ machines formatting aggregates cleanly
-        let fourNodes = (1...4).map { i in
-            MachineNode(
-                id: "m\(i)", targetId: "local", name: "Worker \(i)", shortName: "W\(i)",
+            // Single machine formatting
+            let singleNode = MachineNode(
+                id: "m1", targetId: "local", name: "Sample MacBook Air", shortName: "Air",
                 connection: .connected, drained: false, version: "0.12.0",
-                capacity: CapacitySummary(running: 1, maxRunning: 2),
+                capacity: CapacitySummary(running: 2, maxRunning: 2),
                 load: nil, leases: [], queue: []
             )
+            let singleSnap = MonitorSnapshot(
+                targets: [TargetStatus(id: "local", name: "이 Mac", shortName: "Air", kind: .localAuto, result: .online(machines: [singleNode], gatewayQueue: [], daemonMode: "worker"))],
+                updatedAt: now
+            )
+            XCTAssertEqual(MenuBarFormatter.format(snapshot: singleSnap), "2/2")
+
+            // 4+ machines formatting aggregates cleanly
+            let fourNodes = (1...4).map { i in
+                MachineNode(
+                    id: "m\(i)", targetId: "local", name: "Worker \(i)", shortName: "W\(i)",
+                    connection: .connected, drained: false, version: "0.12.0",
+                    capacity: CapacitySummary(running: 1, maxRunning: 2),
+                    load: nil, leases: [], queue: []
+                )
+            }
+            let fourSnap = MonitorSnapshot(
+                targets: [TargetStatus(id: "local", name: "Fleet", shortName: "Fleet", kind: .localGateway, result: .online(machines: fourNodes, gatewayQueue: [], daemonMode: "gateway"))],
+                updatedAt: now
+            )
+            XCTAssertEqual(MenuBarFormatter.format(snapshot: fourSnap), "4/8 (4대)")
         }
-        let fourSnap = MonitorSnapshot(
-            targets: [TargetStatus(id: "local", name: "Fleet", shortName: "Fleet", kind: .localGateway, result: .online(machines: fourNodes, gatewayQueue: [], daemonMode: "gateway"))],
-            updatedAt: now
-        )
-        XCTAssertEqual(MenuBarFormatter.format(snapshot: fourSnap), "4/8 (4대)")
     }
 
     func testLeaseExpiryNoticeAppearsOnlyNearDeadline() {
@@ -262,11 +268,13 @@ final class SimlockBarCoreTests: XCTestCase {
             ).expiryNotice(at: now)
         }
 
-        XCTAssertNil(notice(remaining: nil))
-        XCTAssertNil(notice(remaining: 14 * 60))
-        XCTAssertEqual(notice(remaining: 3 * 60), "3분 후 만료")
-        XCTAssertEqual(notice(remaining: 20), "20초 후 만료")
-        XCTAssertEqual(notice(remaining: -1), "만료 임박")
+        L10n.withLanguage("ko") {
+            XCTAssertNil(notice(remaining: nil))
+            XCTAssertNil(notice(remaining: 14 * 60))
+            XCTAssertEqual(notice(remaining: 3 * 60), "3분 후 만료")
+            XCTAssertEqual(notice(remaining: 20), "20초 후 만료")
+            XCTAssertEqual(notice(remaining: -1), "만료 임박")
+        }
     }
 
     func testConfigStoreCreatesStarterAndSavesRoundTripWithSecurePermissions() throws {
@@ -324,128 +332,132 @@ final class SimlockBarCoreTests: XCTestCase {
     }
 
     func testSSHErrorFormattingHandlesHostKeyMismatchAndStripsAcceptNewWarning() {
-        let changedStderr = """
-        @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
-        @    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @
-        @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
-        Offending ED25519 key in /Users/test/.ssh/known_hosts:12
-        Host key verification failed.
-        """
-        XCTAssertEqual(
-            SimlockTargetFetcher.formatSSHError(stderr: changedStderr, exitCode: 255),
-            "원격 호스트 키가 변경되어 연결을 차단했습니다. 기기를 재설치했다면 ~/.ssh/known_hosts에서 기존 키를 제거하세요."
-        )
+        L10n.withLanguage("ko") {
+            let changedStderr = """
+            @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+            @    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @
+            @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+            Offending ED25519 key in /Users/test/.ssh/known_hosts:12
+            Host key verification failed.
+            """
+            XCTAssertEqual(
+                SimlockTargetFetcher.formatSSHError(stderr: changedStderr, exitCode: 255),
+                "원격 호스트 키가 변경되어 연결을 차단했습니다. 기기를 재설치했다면 ~/.ssh/known_hosts에서 기존 키를 제거하세요."
+            )
 
-        let acceptThenAuthFail = """
-        Warning: Permanently added '100.80.227.8' (ED25519) to the list of known hosts.
-        junnos@100.80.227.8: Permission denied (publickey).
-        """
-        XCTAssertEqual(
-            SimlockTargetFetcher.formatSSHError(stderr: acceptThenAuthFail, exitCode: 255),
-            "SSH 인증에 실패했습니다. 공개키 인증이나 SSH 에이전트 설정을 확인하세요."
-        )
+            let acceptThenAuthFail = """
+            Warning: Permanently added '100.80.227.8' (ED25519) to the list of known hosts.
+            junnos@100.80.227.8: Permission denied (publickey).
+            """
+            XCTAssertEqual(
+                SimlockTargetFetcher.formatSSHError(stderr: acceptThenAuthFail, exitCode: 255),
+                "SSH 인증에 실패했습니다. 공개키 인증이나 SSH 에이전트 설정을 확인하세요."
+            )
 
-        let acceptThenCommandFail = """
-        Warning: Permanently added '100.80.227.8' (ED25519) to the list of known hosts.
-        zsh:1: command not found: simlock
-        """
-        XCTAssertEqual(
-            SimlockTargetFetcher.formatSSHError(stderr: acceptThenCommandFail, exitCode: 127),
-            "zsh:1: command not found: simlock"
-        )
+            let acceptThenCommandFail = """
+            Warning: Permanently added '100.80.227.8' (ED25519) to the list of known hosts.
+            zsh:1: command not found: simlock
+            """
+            XCTAssertEqual(
+                SimlockTargetFetcher.formatSSHError(stderr: acceptThenCommandFail, exitCode: 127),
+                "zsh:1: command not found: simlock"
+            )
 
-        XCTAssertEqual(
-            SimlockTargetFetcher.formatSSHError(stderr: "   \n", exitCode: 255),
-            "SSH 종료 코드 255"
-        )
+            XCTAssertEqual(
+                SimlockTargetFetcher.formatSSHError(stderr: "   \n", exitCode: 255),
+                "SSH 종료 코드 255"
+            )
+        }
     }
 
     func testGatewayWrappedRequesterIdsUnwrapAndFormatProxyFallback() throws {
-        let wrappedClaude = "gw:8296bead-7f19-4cf8-9a13-6dd9f1ab9ace:claude-code:830e36e4-9810-4e0b-9698-bac4dc6198ee"
-        let parsedClaude = RequesterIdParser.parse(wrappedClaude)
-        XCTAssertEqual(parsedClaude.agentKind, "claude-code")
-        XCTAssertEqual(parsedClaude.sessionId, "830e36e4-9810-4e0b-9698-bac4dc6198ee")
+        try L10n.withLanguage("ko") {
+            let wrappedClaude = "gw:8296bead-7f19-4cf8-9a13-6dd9f1ab9ace:claude-code:830e36e4-9810-4e0b-9698-bac4dc6198ee"
+            let parsedClaude = RequesterIdParser.parse(wrappedClaude)
+            XCTAssertEqual(parsedClaude.agentKind, "claude-code")
+            XCTAssertEqual(parsedClaude.sessionId, "830e36e4-9810-4e0b-9698-bac4dc6198ee")
 
-        let wrappedProxy = "gw:8296bead-7f19-4cf8-9a13-6dd9f1ab9ace:8b086608609b36440d2d4cc4003d3592"
-        let parsedProxy = RequesterIdParser.parse(wrappedProxy)
-        XCTAssertNil(parsedProxy.agentKind)
-        XCTAssertEqual(parsedProxy.sessionId, "8b086608609b36440d2d4cc4003d3592")
+            let wrappedProxy = "gw:8296bead-7f19-4cf8-9a13-6dd9f1ab9ace:8b086608609b36440d2d4cc4003d3592"
+            let parsedProxy = RequesterIdParser.parse(wrappedProxy)
+            XCTAssertNil(parsedProxy.agentKind)
+            XCTAssertEqual(parsedProxy.sessionId, "8b086608609b36440d2d4cc4003d3592")
 
-        let resolver = MapBackedTitleResolver(
-            t3Titles: [
-                "830e36e4-9810-4e0b-9698-bac4dc6198ee": T3ThreadLookupResult(threadId: "thr-gw", title: "게이트웨이 경유 세션"),
-            ]
-        )
+            let resolver = MapBackedTitleResolver(
+                t3Titles: [
+                    "830e36e4-9810-4e0b-9698-bac4dc6198ee": T3ThreadLookupResult(threadId: "thr-gw", title: "게이트웨이 경유 세션"),
+                ]
+            )
 
-        let resolvedClaude = resolver.resolve(requesterId: wrappedClaude, label: nil, runId: nil)
-        XCTAssertEqual(resolvedClaude.source, .t3Thread)
-        XCTAssertEqual(resolvedClaude.displayTitle, "게이트웨이 경유 세션")
+            let resolvedClaude = resolver.resolve(requesterId: wrappedClaude, label: nil, runId: nil)
+            XCTAssertEqual(resolvedClaude.source, .t3Thread)
+            XCTAssertEqual(resolvedClaude.displayTitle, "게이트웨이 경유 세션")
 
-        let resolvedProxy = resolver.resolve(requesterId: wrappedProxy, label: nil, runId: "proxy-e55b526f64c82827")
-        XCTAssertEqual(resolvedProxy.source, .requesterId)
-        XCTAssertEqual(resolvedProxy.displayTitle, "프록시 리스 (8b086608)")
+            let resolvedProxy = resolver.resolve(requesterId: wrappedProxy, label: nil, runId: "proxy-e55b526f64c82827")
+            XCTAssertEqual(resolvedProxy.source, .requesterId)
+            XCTAssertEqual(resolvedProxy.displayTitle, "프록시 리스 (8b086608)")
 
-        let resolvedGenericGateway = resolver.resolve(requesterId: wrappedProxy, label: nil, runId: nil)
-        XCTAssertEqual(resolvedGenericGateway.displayTitle, "게이트웨이 리스 (8b086608)")
+            let resolvedGenericGateway = resolver.resolve(requesterId: wrappedProxy, label: nil, runId: nil)
+            XCTAssertEqual(resolvedGenericGateway.displayTitle, "게이트웨이 리스 (8b086608)")
 
-        // Gateway normalization prefers top-level gateway lease metadata over worker `gw:...` wrappers.
-        let gatewayJSON = """
-        {
-          "daemon": { "health": "running", "mode": "gateway", "version": "0.12.0" },
-          "leases": [
+            // Gateway normalization prefers top-level gateway lease metadata over worker `gw:...` wrappers.
+            let gatewayJSON = """
             {
-              "id": "8b086608609b36440d2d4cc4003d3592",
-              "deviceId": "dev_1",
-              "requesterId": "8b086608609b36440d2d4cc4003d3592",
-              "grantedAt": 1797991360706,
-              "runId": "proxy-e55b526f64c82827"
-            },
-            {
-              "id": "lse_2",
-              "deviceId": "dev_2",
-              "requesterId": "claude-code:830e36e4-9810-4e0b-9698-bac4dc6198ee",
-              "grantedAt": 1797991400000,
-              "label": "gateway label"
-            }
-          ],
-          "workers": [
-            {
-              "id": "w1",
-              "label": "Junnos MacBook Air",
-              "connection": "connected",
-              "capacity": { "global": { "running": 2, "maxRunning": 2 } },
-              "devices": [
-                { "id": "dev_1", "spec": { "platform": "ios", "model": "iPhone 17 Pro", "osVersion": "27.0" }, "mode": "slim" },
-                { "id": "dev_2", "spec": { "platform": "ios", "model": "iPhone 17", "osVersion": "27.0" }, "mode": "slim" }
-              ],
+              "daemon": { "health": "running", "mode": "gateway", "version": "0.12.0" },
               "leases": [
                 {
                   "id": "8b086608609b36440d2d4cc4003d3592",
                   "deviceId": "dev_1",
-                  "requesterId": "gw:8296bead-7f19-4cf8-9a13-6dd9f1ab9ace:8b086608609b36440d2d4cc4003d3592",
-                  "grantedAt": 1797991360706
+                  "requesterId": "8b086608609b36440d2d4cc4003d3592",
+                  "grantedAt": 1797991360706,
+                  "runId": "proxy-e55b526f64c82827"
                 },
                 {
                   "id": "lse_2",
                   "deviceId": "dev_2",
-                  "requesterId": "gw:8296bead-7f19-4cf8-9a13-6dd9f1ab9ace:lse_2",
-                  "grantedAt": 1797991400000
+                  "requesterId": "claude-code:830e36e4-9810-4e0b-9698-bac4dc6198ee",
+                  "grantedAt": 1797991400000,
+                  "label": "gateway label"
+                }
+              ],
+              "workers": [
+                {
+                  "id": "w1",
+                  "label": "Junnos MacBook Air",
+                  "connection": "connected",
+                  "capacity": { "global": { "running": 2, "maxRunning": 2 } },
+                  "devices": [
+                    { "id": "dev_1", "spec": { "platform": "ios", "model": "iPhone 17 Pro", "osVersion": "27.0" }, "mode": "slim" },
+                    { "id": "dev_2", "spec": { "platform": "ios", "model": "iPhone 17", "osVersion": "27.0" }, "mode": "slim" }
+                  ],
+                  "leases": [
+                    {
+                      "id": "8b086608609b36440d2d4cc4003d3592",
+                      "deviceId": "dev_1",
+                      "requesterId": "gw:8296bead-7f19-4cf8-9a13-6dd9f1ab9ace:8b086608609b36440d2d4cc4003d3592",
+                      "grantedAt": 1797991360706
+                    },
+                    {
+                      "id": "lse_2",
+                      "deviceId": "dev_2",
+                      "requesterId": "gw:8296bead-7f19-4cf8-9a13-6dd9f1ab9ace:lse_2",
+                      "grantedAt": 1797991400000
+                    }
+                  ]
                 }
               ]
             }
-          ]
+            """
+            let payload = try JSONDecoder().decode(SimlockStatusPayload.self, from: Data(gatewayJSON.utf8))
+            let result = StatusNormalizer.normalize(payload: payload, target: .defaultLocal, resolver: resolver)
+            guard case .online(let machines, _, _) = result else {
+                return XCTFail("Expected online result")
+            }
+            XCTAssertEqual(machines.count, 1)
+            XCTAssertEqual(machines[0].leases.count, 2)
+            XCTAssertEqual(machines[0].leases[0].session.displayTitle, "프록시 리스 (8b086608)")
+            XCTAssertEqual(machines[0].leases[1].session.displayTitle, "게이트웨이 경유 세션")
+            XCTAssertEqual(machines[0].leases[1].secondaryLabel, "gateway label")
         }
-        """
-        let payload = try JSONDecoder().decode(SimlockStatusPayload.self, from: Data(gatewayJSON.utf8))
-        let result = StatusNormalizer.normalize(payload: payload, target: .defaultLocal, resolver: resolver)
-        guard case .online(let machines, _, _) = result else {
-            return XCTFail("Expected online result")
-        }
-        XCTAssertEqual(machines.count, 1)
-        XCTAssertEqual(machines[0].leases.count, 2)
-        XCTAssertEqual(machines[0].leases[0].session.displayTitle, "프록시 리스 (8b086608)")
-        XCTAssertEqual(machines[0].leases[1].session.displayTitle, "게이트웨이 경유 세션")
-        XCTAssertEqual(machines[0].leases[1].secondaryLabel, "gateway label")
     }
 
     func testRemoteT3OutputParsingAndNegativeCacheLifecycle() {
@@ -471,5 +483,113 @@ final class SimlockBarCoreTests: XCTestCase {
         cache.markMissing(host: "user@host", now: t0)
         cache.clear(host: "user@host")
         XCTAssertFalse(cache.isMarkedMissing(host: "user@host", now: t0.addingTimeInterval(10)))
+    }
+
+    func testAllSupportedLocalizationsShareCompleteKeysAndFormatSpecifiers() throws {
+        var tables: [String: [String: String]] = [:]
+        for lang in L10n.supportedLanguages {
+            let bundle = try XCTUnwrap(L10n.bundle(forLanguage: lang), "Missing bundle for \(lang)")
+            let url = try XCTUnwrap(
+                bundle.url(forResource: "Localizable", withExtension: "strings"),
+                "Missing Localizable.strings for \(lang)"
+            )
+            let data = try Data(contentsOf: url)
+            let plist = try PropertyListSerialization.propertyList(from: data, format: nil)
+            let dict = try XCTUnwrap(plist as? [String: String], "Invalid strings dictionary for \(lang)")
+            XCTAssertFalse(dict.isEmpty, "Empty strings table for \(lang)")
+            tables[lang] = dict
+        }
+
+        let baseKeys = Set(try XCTUnwrap(tables["en"]).keys)
+        let placeholderRegex = try NSRegularExpression(pattern: "%(?:([0-9]+)\\$)?(?:\\.[0-9]+)?(ll[du]|[@df])")
+
+        func placeholderMap(in value: String) -> [Int: String] {
+            let ns = value as NSString
+            let matches = placeholderRegex.matches(in: value, range: NSRange(location: 0, length: ns.length))
+            var result: [Int: String] = [:]
+            var implicitIndex = 1
+            for match in matches {
+                let type = ns.substring(with: match.range(at: 2))
+                if match.range(at: 1).location != NSNotFound,
+                   let pos = Int(ns.substring(with: match.range(at: 1)))
+                {
+                    result[pos] = type
+                } else {
+                    result[implicitIndex] = type
+                    implicitIndex += 1
+                }
+            }
+            return result
+        }
+
+        let baseTable = try XCTUnwrap(tables["en"])
+        for lang in L10n.supportedLanguages {
+            let table = try XCTUnwrap(tables[lang])
+            let keys = Set(table.keys)
+            XCTAssertEqual(keys, baseKeys, "Key mismatch for \(lang): missing=\(baseKeys.subtracting(keys)), extra=\(keys.subtracting(baseKeys))")
+            for key in baseKeys {
+                let value = try XCTUnwrap(table[key])
+                XCTAssertFalse(value.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, "Empty value for \(lang):\(key)")
+                XCTAssertEqual(
+                    placeholderMap(in: value),
+                    placeholderMap(in: try XCTUnwrap(baseTable[key])),
+                    "Format specifier mismatch for \(lang):\(key)"
+                )
+            }
+        }
+    }
+
+    func testCoreFormattingAcrossAllSupportedLanguages() {
+        let now = Date(timeIntervalSince1970: 10_000)
+        let lease = LeaseInfo(
+            id: "lse", deviceId: "dev", platform: "ios", deviceModel: "iPhone 17",
+            osVersion: "27.0", mode: "slim", label: nil,
+            session: ResolvedSession(displayTitle: "t", source: .t3Thread, requesterId: "claude-code:x"),
+            grantedAt: now.addingTimeInterval(-600),
+            ttlDeadline: now.addingTimeInterval(3 * 60),
+            lastUsedAt: nil
+        )
+        let queueItem = QueueInfo(
+            id: "q1", position: 1, platform: "ios", requestedModel: "iPhone 17", osVersion: nil,
+            session: ResolvedSession(displayTitle: "t", source: .label, requesterId: "x"),
+            createdAt: now, stage: "queued", reasonCode: "memory-pressure", workerName: nil
+        )
+        let fourNodes = (1...4).map { i in
+            MachineNode(
+                id: "m\(i)", targetId: "local", name: "Worker \(i)", shortName: "W\(i)",
+                connection: .connected, drained: false, version: "0.12.0",
+                capacity: CapacitySummary(running: 1, maxRunning: 2),
+                load: nil, leases: [], queue: []
+            )
+        }
+        let fourSnap = MonitorSnapshot(
+            targets: [TargetStatus(id: "local", name: "Fleet", shortName: "Fleet", kind: .localGateway, result: .online(machines: fourNodes, gatewayQueue: [], daemonMode: "gateway"))],
+            updatedAt: now
+        )
+        let offlineSnap = MonitorSnapshot(
+            targets: [TargetStatus(id: "local", name: "Host", shortName: "Host", kind: .http, result: .offline(message: "err"))],
+            updatedAt: now
+        )
+
+        let expectations: [(lang: String, local: String, elapsed: String, expiry: String, reason: String, agg: String, offline: String, proxy: String, sshExit: String)] = [
+            ("en", "This Mac", "1h 25m", "Expires in 3m", "Memory pressure", "4/8 (4 Macs)", "Offline", "Proxy lease (8b086608)", "SSH exited with code 255"),
+            ("ko", "이 Mac", "1시간 25분", "3분 후 만료", "메모리 압박", "4/8 (4대)", "오프라인", "프록시 리스 (8b086608)", "SSH 종료 코드 255"),
+            ("zh-Hans", "这台 Mac", "1小时25分钟", "3分钟后过期", "内存压力", "4/8 (4台)", "离线", "代理租约 (8b086608)", "SSH 退出码 255"),
+            ("zh-Hant", "這台 Mac", "1小時25分鐘", "3分鐘後過期", "記憶體壓力", "4/8 (4台)", "離線", "代理租約 (8b086608)", "SSH 結束代碼 255"),
+            ("ja", "この Mac", "1時間25分", "あと3分で期限切れ", "メモリ負荷", "4/8 (4台)", "オフライン", "プロキシリース (8b086608)", "SSH 終了コード 255"),
+        ]
+
+        for exp in expectations {
+            L10n.withLanguage(exp.lang) {
+                XCTAssertEqual(TargetConfig.defaultLocal.name, exp.local, exp.lang)
+                XCTAssertEqual(DurationFormatter.formatElapsed(from: now.addingTimeInterval(-5100), to: now), exp.elapsed, exp.lang)
+                XCTAssertEqual(lease.expiryNotice(at: now), exp.expiry, exp.lang)
+                XCTAssertEqual(queueItem.localizedReason, exp.reason, exp.lang)
+                XCTAssertEqual(MenuBarFormatter.format(snapshot: fourSnap), exp.agg, exp.lang)
+                XCTAssertEqual(MenuBarFormatter.format(snapshot: offlineSnap), exp.offline, exp.lang)
+                XCTAssertEqual(RequesterIdParser.compactDisplay("gw:123:8b086608609b", runId: "proxy-abc"), exp.proxy, exp.lang)
+                XCTAssertEqual(SimlockTargetFetcher.formatSSHError(stderr: "", exitCode: 255), exp.sshExit, exp.lang)
+            }
+        }
     }
 }

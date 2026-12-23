@@ -66,7 +66,7 @@ private struct TargetsSection: View {
     var body: some View {
         Section {
             if targets.isEmpty {
-                Text("등록한 기기가 없습니다.")
+                Text(L10n.string("settings.targets.empty"))
                     .foregroundStyle(.secondary)
             }
             ForEach(Array(targets.enumerated()), id: \.element.id) { index, target in
@@ -87,19 +87,20 @@ private struct TargetsSection: View {
             }
         } header: {
             HStack {
-                Text("기기")
+                Text(L10n.string("settings.targets.header"))
                 Spacer()
                 Button {
                     editor = .create
                 } label: {
-                    Label("기기 추가", systemImage: "plus")
+                    Label(L10n.string("settings.targets.add"), systemImage: "plus")
                 }
                 .controlSize(.small)
             }
         } footer: {
-            Text("‘로컬 자동’ 기기 하나로 이 Mac의 Gateway에 연결된 모든 워커를 표시합니다.")
+            Text(L10n.string("settings.targets.footer"))
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
+                .multilineTextAlignment(.leading)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(.horizontal, 10)
         }
@@ -116,20 +117,20 @@ private struct TargetsSection: View {
             )
         }
         .confirmationDialog(
-            "‘\(pendingDeletion?.name ?? "")’ 기기를 삭제할까요?",
+            L10n.format("settings.targets.delete_confirm.title", pendingDeletion?.name ?? ""),
             isPresented: Binding(
                 get: { pendingDeletion != nil },
                 set: { if !$0 { pendingDeletion = nil } }
             ),
             presenting: pendingDeletion
         ) { target in
-            Button("삭제", role: .destructive) {
+            Button(L10n.string("settings.targets.delete_confirm.confirm"), role: .destructive) {
                 tests[target.id] = nil
                 viewModel.deleteTarget(id: target.id)
             }
-            Button("취소", role: .cancel) {}
+            Button(L10n.string("common.cancel"), role: .cancel) {}
         } message: { _ in
-            Text("SimlockBar에 저장한 연결 정보만 지웁니다. 기기의 Simlock은 그대로 둡니다.")
+            Text(L10n.string("settings.targets.delete_confirm.message"))
         }
     }
 
@@ -168,7 +169,7 @@ private struct TargetRow: View {
                     if let shortName = target.shortName, !shortName.isEmpty {
                         Text(shortName)
                             .foregroundStyle(.secondary)
-                            .help("메뉴 막대에 표시하는 이름")
+                            .help(L10n.string("settings.target.short_name.help"))
                     }
                 }
                 Text(target.connectionDescription)
@@ -184,25 +185,28 @@ private struct TargetRow: View {
             Spacer(minLength: 8)
 
             Menu {
-                Button("편집…", action: onEdit)
-                Button("연결 테스트", action: onTest)
+                Button(L10n.string("settings.target.menu.edit"), action: onEdit)
+                Button(L10n.string("settings.target.menu.test"), action: onTest)
                 Divider()
-                Button("위로 이동") { onMove(-1) }
+                Button(L10n.string("settings.target.menu.move_up")) { onMove(-1) }
                     .disabled(!canMoveUp)
-                Button("아래로 이동") { onMove(1) }
+                Button(L10n.string("settings.target.menu.move_down")) { onMove(1) }
                     .disabled(!canMoveDown)
                 Divider()
-                Button("삭제…", role: .destructive, action: onDelete)
+                Button(L10n.string("settings.target.menu.delete"), role: .destructive, action: onDelete)
             } label: {
                 Image(systemName: "ellipsis.circle")
             }
             .menuStyle(.borderlessButton)
             .menuIndicator(.hidden)
             .fixedSize()
-            .help("편집, 연결 테스트, 순서 변경, 삭제")
-            .accessibilityLabel("\(target.name) 작업")
+            .help(L10n.string("settings.target.menu.help"))
+            .accessibilityLabel(L10n.format("settings.target.menu.accessibility", target.name))
 
-            Toggle("\(target.name) 모니터링", isOn: Binding(get: { target.isEnabled }, set: onToggle))
+            Toggle(
+                L10n.format("settings.target.monitor_toggle", target.name),
+                isOn: Binding(get: { target.isEnabled }, set: onToggle)
+            )
                 .labelsHidden()
                 .toggleStyle(.switch)
                 .controlSize(.mini)
@@ -220,7 +224,7 @@ private struct TestPhaseLabel: View {
             switch phase {
             case .running:
                 Image(systemName: "ellipsis").foregroundStyle(.secondary)
-                Text("연결 확인 중…")
+                Text(L10n.string("settings.target.testing"))
             case .finished(.success(let message)):
                 Image(systemName: "checkmark.circle.fill").foregroundStyle(.green)
                 Text(message).monospacedDigit()
@@ -286,10 +290,14 @@ struct TargetEditorSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             Form {
-                Section(existing == nil ? "기기 추가" : "기기 편집") {
-                    TextField("이름", text: $name, prompt: Text("MacBook Pro"))
-                    TextField("메뉴 막대 이름", text: $shortName, prompt: Text("비워 두면 자동으로 줄임"))
-                    Picker("연결 방식", selection: $kind) {
+                Section(L10n.string(existing == nil ? "settings.targets.add" : "settings.editor.edit_title")) {
+                    TextField(L10n.string("settings.editor.name"), text: $name, prompt: Text("MacBook Pro"))
+                    TextField(
+                        L10n.string("settings.editor.short_name"),
+                        text: $shortName,
+                        prompt: Text(L10n.string("settings.editor.short_name.prompt"))
+                    )
+                    Picker(L10n.string("settings.editor.kind"), selection: $kind) {
                         ForEach(TargetKind.allCasesOrdered, id: \.self) { kind in
                             Text(kind.displayName).tag(kind)
                         }
@@ -309,12 +317,14 @@ struct TargetEditorSheet: View {
                     TestPhaseLabel(phase: test)
                 }
                 HStack {
-                    Button("연결 테스트", action: runTest)
+                    Button(L10n.string("settings.target.menu.test"), action: runTest)
                         .disabled(test == .running || !canSave)
                     Spacer()
-                    Button("취소", action: onCancel)
+                    Button(L10n.string("common.cancel"), action: onCancel)
                         .keyboardShortcut(.cancelAction)
-                    Button(existing == nil ? "추가" : "저장") { onSave(draft) }
+                    Button(L10n.string(existing == nil ? "settings.editor.add_button" : "settings.editor.save_button")) {
+                        onSave(draft)
+                    }
                         .buttonStyle(.borderedProminent)
                         .keyboardShortcut(.defaultAction)
                         .disabled(!canSave)
@@ -335,36 +345,40 @@ struct TargetEditorSheet: View {
                 .foregroundStyle(.secondary)
 
         case .socket:
-            fileField("소켓 경로", text: $socketPath, prompt: "~/.simlock/daemon.sock")
+            fileField(L10n.string("settings.editor.socket_path"), text: $socketPath, prompt: "~/.simlock/daemon.sock")
 
         case .http:
-            TextField("주소", text: $url, prompt: Text("http://100.x.x.x:4700"))
-            Picker("인증", selection: $useTokenFile) {
-                Text("토큰 입력").tag(false)
-                Text("토큰 파일").tag(true)
+            TextField(L10n.string("settings.editor.url"), text: $url, prompt: Text("http://100.x.x.x:4700"))
+            Picker(L10n.string("settings.editor.auth"), selection: $useTokenFile) {
+                Text(L10n.string("settings.editor.auth.token")).tag(false)
+                Text(L10n.string("settings.editor.auth.token_file")).tag(true)
             }
             .pickerStyle(.segmented)
             if useTokenFile {
-                fileField("토큰 파일", text: $tokenFile, prompt: "~/.config/simlock-menubar/mbp.token")
+                fileField(
+                    L10n.string("settings.editor.auth.token_file"),
+                    text: $tokenFile,
+                    prompt: "~/.config/simlock-menubar/mbp.token"
+                )
             } else {
-                SecureField("토큰", text: $token, prompt: Text("slk_…"))
-                    .help("해당 기기에서 simlock token으로 발급합니다.")
+                SecureField(L10n.string("settings.editor.token"), text: $token, prompt: Text("slk_…"))
+                    .help(L10n.string("settings.editor.token.help"))
             }
 
         case .ssh:
-            TextField("호스트", text: $sshHost, prompt: Text("user@100.x.x.x"))
-            Toggle("Gateway에 연결된 워커 모두 표시", isOn: $sshUseGateway)
-                .help("원격에서 simlock status를 --gateway 옵션으로 실행합니다.")
-            Toggle("원격 T3 스레드 제목 조회 (선택)", isOn: $sshResolveT3Titles)
-                .help("원격 Mac에 T3 Code가 설치된 경우 세션 ID로 스레드 제목을 함께 가져옵니다. DB가 없으면 자동으로 건너뜁니다.")
+            TextField(L10n.string("settings.editor.ssh_host"), text: $sshHost, prompt: Text("user@100.x.x.x"))
+            Toggle(L10n.string("settings.editor.ssh_use_gateway"), isOn: $sshUseGateway)
+                .help(L10n.string("settings.editor.ssh_use_gateway.help"))
+            Toggle(L10n.string("settings.editor.ssh_resolve_t3"), isOn: $sshResolveT3Titles)
+                .help(L10n.string("settings.editor.ssh_resolve_t3.help"))
         }
     }
 
     private func fileField(_ title: String, text: Binding<String>, prompt: String) -> some View {
         HStack {
             TextField(title, text: text, prompt: Text(prompt))
-            Button("선택…") {
-                if let path = pickFile(title: "\(title) 선택") {
+            Button(L10n.string("settings.editor.choose_file")) {
+                if let path = pickFile(title: L10n.format("settings.editor.choose_file_title", title)) {
                     text.wrappedValue = path
                 }
             }
@@ -434,8 +448,8 @@ private struct GeneralSection: View {
     }
 
     var body: some View {
-        Section("일반") {
-            Toggle("로그인할 때 자동으로 실행", isOn: Binding(
+        Section(L10n.string("settings.general.header")) {
+            Toggle(L10n.string("settings.general.launch_at_login"), isOn: Binding(
                 get: { viewModel.launchAtLogin },
                 set: { viewModel.setLaunchAtLogin($0) }
             ))
@@ -445,20 +459,20 @@ private struct GeneralSection: View {
                     .foregroundStyle(.red)
             }
 
-            Picker("새로고침 주기", selection: Binding(
+            Picker(L10n.string("settings.general.poll_interval"), selection: Binding(
                 get: { viewModel.config.pollIntervalSeconds },
                 set: { interval in viewModel.updateConfig { $0.pollIntervalSeconds = interval } }
             )) {
                 ForEach(intervals, id: \.self) { interval in
-                    Text("\(interval.formatted())초").tag(interval)
+                    Text(L10n.format("settings.general.poll_interval.seconds", interval.formatted())).tag(interval)
                 }
             }
 
             CommittedTextField(
-                title: "Simlock 콘솔 주소",
+                title: L10n.string("settings.general.console_url"),
                 prompt: "http://127.0.0.1:4700/",
                 value: viewModel.config.consoleURL,
-                validationError: { $0.isHTTPURL ? nil : "http:// 또는 https://로 시작하는 주소를 입력하세요." },
+                validationError: { $0.isHTTPURL ? nil : L10n.string("settings.general.console_url.invalid") },
                 onCommit: { url in viewModel.updateConfig { $0.consoleURL = url } }
             )
         }
@@ -483,29 +497,29 @@ private struct SessionTitleSection: View {
             found.append("Claude")
         }
         if found.isEmpty {
-            return "기본으로 Simlock --label을 표시합니다."
+            return L10n.string("settings.advanced.session_titles.default_summary")
         }
-        return "로컬 감지됨: \(found.joined(separator: " · "))"
+        return L10n.format("settings.advanced.session_titles.detected", found.joined(separator: " · "))
     }
 
     var body: some View {
-        Section("고급") {
+        Section(L10n.string("settings.advanced.header")) {
             DisclosureGroup(isExpanded: $isExpanded) {
                 CommittedTextField(
-                    title: "T3 Code 데이터베이스",
-                    prompt: "비워 두면 찾지 않음",
+                    title: L10n.string("settings.advanced.t3_database"),
+                    prompt: L10n.string("settings.advanced.leave_empty_prompt"),
                     value: viewModel.config.t3DatabasePath ?? "",
                     onCommit: { path in viewModel.updateConfig { $0.t3DatabasePath = path.isEmpty ? nil : path } }
                 )
                 CommittedTextField(
-                    title: "Claude 세션 폴더",
-                    prompt: "비워 두면 찾지 않음",
+                    title: L10n.string("settings.advanced.claude_projects"),
+                    prompt: L10n.string("settings.advanced.leave_empty_prompt"),
                     value: viewModel.config.claudeProjectsPath ?? "",
                     onCommit: { path in viewModel.updateConfig { $0.claudeProjectsPath = path.isEmpty ? nil : path } }
                 )
                 HStack {
                     Spacer()
-                    Button("기본 경로로 되돌리기") {
+                    Button(L10n.string("settings.advanced.reset_paths")) {
                         viewModel.updateConfig {
                             $0.t3DatabasePath = MonitorConfig.default.t3DatabasePath
                             $0.claudeProjectsPath = MonitorConfig.default.claudeProjectsPath
@@ -515,15 +529,15 @@ private struct SessionTitleSection: View {
                 }
             } label: {
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("외부 세션 제목 연동 (선택)")
+                    Text(L10n.string("settings.advanced.session_titles"))
                     Text(detectedSourcesSummary)
                         .font(.subheadline)
                         .foregroundStyle(.secondary)
                 }
             }
 
-            LabeledContent("설정 파일") {
-                Button("Finder에서 보기", action: viewModel.revealConfigInFinder)
+            LabeledContent(L10n.string("settings.advanced.config_file")) {
+                Button(L10n.string("settings.advanced.show_in_finder"), action: viewModel.revealConfigInFinder)
                     .controlSize(.small)
             }
         }
@@ -534,13 +548,13 @@ private struct UpdateSection: View {
     @ObservedObject var updater: AppUpdater
 
     var body: some View {
-        Section("업데이트") {
-            Toggle("자동으로 업데이트", isOn: Binding(
+        Section(L10n.string("settings.updates.header")) {
+            Toggle(L10n.string("settings.updates.auto"), isOn: Binding(
                 get: { updater.updatesAutomatically },
                 set: { updater.setUpdatesAutomatically($0) }
             ))
-            LabeledContent("버전 \(updater.currentVersion)") {
-                Button("업데이트 확인…", action: updater.checkForUpdates)
+            LabeledContent(L10n.format("settings.updates.version", updater.currentVersion)) {
+                Button(L10n.string("settings.updates.check"), action: updater.checkForUpdates)
                     .controlSize(.small)
                     .disabled(!updater.canCheckForUpdates)
             }
@@ -635,12 +649,12 @@ private extension TargetKind {
 
     var displayName: String {
         switch self {
-        case .localAuto: return "로컬 자동"
-        case .localGateway: return "로컬 Gateway"
-        case .localWorker: return "로컬 Worker"
-        case .http: return "원격 HTTP"
-        case .ssh: return "원격 SSH"
-        case .socket: return "Unix 소켓"
+        case .localAuto: return L10n.string("target_kind.local_auto")
+        case .localGateway: return L10n.string("target_kind.local_gateway")
+        case .localWorker: return L10n.string("target_kind.local_worker")
+        case .http: return L10n.string("target_kind.http")
+        case .ssh: return L10n.string("target_kind.ssh")
+        case .socket: return L10n.string("target_kind.socket")
         }
     }
 
@@ -656,11 +670,11 @@ private extension TargetKind {
     var helpDescription: String {
         switch self {
         case .localAuto:
-            return "이 Mac의 Gateway에 연결된 모든 워커를 표시합니다. 연결된 워커가 없으면 로컬 Worker를 표시합니다."
+            return L10n.string("target_kind.local_auto.help")
         case .localGateway:
-            return "이 Mac의 Gateway 소켓(~/.simlock/gateway/daemon.sock)에 연결합니다."
+            return L10n.string("target_kind.local_gateway.help")
         case .localWorker:
-            return "이 Mac의 Worker 소켓(~/.simlock/daemon.sock)에 연결합니다."
+            return L10n.string("target_kind.local_worker.help")
         case .http, .ssh, .socket:
             return ""
         }

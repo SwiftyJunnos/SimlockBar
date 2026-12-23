@@ -14,19 +14,19 @@ public enum SimlockSocketError: Error, LocalizedError {
     public var errorDescription: String? {
         switch self {
         case .socketNotFound(let path):
-            return "Simlock 소켓 없음 (\(path))"
+            return L10n.format("error.socket.not_found", path)
         case .socketCreateFailed(let err):
-            return "소켓 생성 실패 (errno \(err))"
+            return L10n.format("error.socket.create_failed", err)
         case .connectFailed(let path, let err):
-            return "Simlock 데몬 연결 실패 (\(path), errno \(err))"
+            return L10n.format("error.socket.connect_failed", path, err)
         case .writeFailed(let err):
-            return "소켓 전송 실패 (errno \(err))"
+            return L10n.format("error.socket.write_failed", err)
         case .readFailed(let err):
-            return "소켓 응답 수신 실패 (errno \(err))"
+            return L10n.format("error.socket.read_failed", err)
         case .unexpectedEOF:
-            return "Simlock 데몬이 연결을 종료했습니다"
+            return L10n.string("error.socket.unexpected_eof")
         case .invalidFrame(let detail):
-            return "Simlock 응답 형식 오류: \(detail)"
+            return L10n.format("error.socket.invalid_frame", detail)
         case .daemonError(let code, let message):
             return "\(code): \(message)"
         }
