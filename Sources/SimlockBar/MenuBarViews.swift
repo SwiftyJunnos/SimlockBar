@@ -34,12 +34,10 @@ struct PopoverContentView: View {
                 Divider()
             }
 
-            // Short content sets the window height. Long content scrolls.
-            ViewThatFits(in: .vertical) {
+            // Short content sets the window height. Long content scrolls without collapsing MenuBarExtra.
+            CappedScrollView(maxHeight: PopoverMetrics.maxContentHeight) {
                 contentView
-                ScrollView { contentView }
             }
-            .frame(maxHeight: PopoverMetrics.maxContentHeight)
 
             if let update = updater.pendingUpdate {
                 Divider()
@@ -551,5 +549,80 @@ private struct SessionRow<Leading: View>: View {
         .buttonStyle(.plain)
         .help(help)
         .padding(.horizontal, -PopoverMetrics.rowInset)
+    }
+}
+
+private struct MeasuredContentHeightKey: PreferenceKey {
+    static var defaultValue: CGFloat = 0
+    static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+        value = max(value, nextValue())
+    }
+}
+
+/// Sizes vertically to its content up to `maxHeight`, then scrolls.
+/// Unlike `ViewThatFits { content; ScrollView { content } }`, this reports the capped content height
+/// as its minimum height so `MenuBarExtra(.window)` cannot collapse the popover to footer-only height,
+/// and avoids wrapping short content in a `ScrollView` (preventing permanent scrollbar gutters).
+private struct CappedScrollView<Content: View>: View {
+    let maxHeight: CGFloat
+    @ViewBuilder let content: () -> Content
+    @State private var needsScroll = false
+
+    var body: some View {
+        CappedScrollLayout(maxHeight: maxHeight) {
+            content()
+                .background(
+                    GeometryReader { proxy in
+                        Color.clear.preference(key: MeasuredContentHeightKey.self, value: proxy.size.height)
+                    }
+                )
+                .hidden()
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+
+            if needsScroll {
+                ScrollView(.vertical) {
+                    content()
+                }
+            } else {
+                content()
+            }
+        }
+        .clipped()
+        .onPreferenceChange(MeasuredContentHeightKey.self) { height in
+            let shouldScroll = height > maxHeight + 0.5
+            if shouldScroll != needsScroll {
+                needsScroll = shouldScroll
+            }
+        }
+    }
+}
+
+private struct CappedScrollLayout: Layout {
+    let maxHeight: CGFloat
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        guard let measurer = subviews.first else { return .zero }
+        let width: CGFloat
+        if let proposedWidth = proposal.width, proposedWidth > 0 {
+            width = proposedWidth
+        } else {
+            width = measurer.sizeThatFits(.unspecified).width
+        }
+        let natural = measurer.sizeThatFits(ProposedViewSize(width: width, height: nil))
+        return CGSize(width: width, height: min(natural.height, maxHeight))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        guard subviews.count >= 2 else { return }
+        // Place measurer at full width and unconstrained height so GeometryReader reports true content height.
+        subviews[0].place(
+            at: bounds.origin,
+            proposal: ProposedViewSize(width: bounds.width, height: nil)
+        )
+        subviews[1].place(
+            at: bounds.origin,
+            proposal: ProposedViewSize(width: bounds.width, height: bounds.height)
+        )
     }
 }
