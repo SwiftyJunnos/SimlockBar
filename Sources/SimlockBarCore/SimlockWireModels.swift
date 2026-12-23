@@ -116,6 +116,7 @@ public struct WireLease: Decodable, Sendable {
     public let lastRenewedAt: Double?
     public let lastUsedAt: Double?
     public let label: String?
+    public let runId: String?
     public let workerId: String?
     public let worker: WireLeaseWorkerRef?
 }

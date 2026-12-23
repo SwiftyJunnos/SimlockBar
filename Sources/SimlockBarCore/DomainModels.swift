@@ -478,6 +478,10 @@ public enum StatusNormalizer {
             (payload.devices ?? []).map { ($0.id, $0) },
             uniquingKeysWith: { first, _ in first }
         )
+        let topLeasesById = Dictionary(
+            (payload.leases ?? []).map { ($0.id, $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
 
         var seenWaitingIds = Set<String>()
         var nodes: [MachineNode] = []
@@ -489,7 +493,12 @@ public enum StatusNormalizer {
             ).merging(topDevicesById) { workerDev, _ in workerDev }
 
             let workerLeases = (worker.leases ?? []).map { lease in
-                mapLease(lease, devicesById: workerDevicesById, resolver: resolver)
+                mapLease(
+                    lease,
+                    gatewayLease: topLeasesById[lease.id],
+                    devicesById: workerDevicesById,
+                    resolver: resolver
+                )
             }.sorted { $0.grantedAt < $1.grantedAt }
 
             let workerName = worker.label?.isEmpty == false ? worker.label! : worker.id
@@ -569,13 +578,27 @@ public enum StatusNormalizer {
 
     private static func mapLease(
         _ lease: WireLease,
+        gatewayLease: WireLease? = nil,
         devicesById: [String: WireDevice],
         resolver: SessionTitleResolving
     ) -> LeaseInfo {
         let device = devicesById[lease.deviceId]
         let platform = device?.spec?.platform ?? "unknown"
         let model = device?.spec?.model ?? lease.deviceId
-        let session = resolver.resolve(requesterId: lease.requesterId, label: lease.label)
+        // Gateway leases carry the original requesterId/label before worker `gw:<gateway-id>:` wrapping.
+        let effectiveRequesterId: String
+        if let gatewayRequesterId = gatewayLease?.requesterId, !gatewayRequesterId.isEmpty {
+            effectiveRequesterId = gatewayRequesterId
+        } else {
+            effectiveRequesterId = lease.requesterId
+        }
+        let effectiveLabel = lease.label ?? gatewayLease?.label
+        let effectiveRunId = lease.runId ?? gatewayLease?.runId
+        let session = resolver.resolve(
+            requesterId: effectiveRequesterId,
+            label: effectiveLabel,
+            runId: effectiveRunId
+        )
 
         return LeaseInfo(
             id: lease.id,
@@ -584,7 +607,7 @@ public enum StatusNormalizer {
             deviceModel: model,
             osVersion: device?.spec?.osVersion,
             mode: device?.mode,
-            label: lease.label,
+            label: effectiveLabel,
             session: session,
             grantedAt: Date(timeIntervalSince1970: lease.grantedAt / 1000.0),
             ttlDeadline: lease.ttlDeadline.map { Date(timeIntervalSince1970: $0 / 1000.0) },

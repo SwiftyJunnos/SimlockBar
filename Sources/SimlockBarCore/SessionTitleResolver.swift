@@ -2,25 +2,57 @@ import Foundation
 import SQLite3
 
 public protocol SessionTitleResolving: Sendable {
-    func resolve(requesterId: String, label: String?) -> ResolvedSession
+    func resolve(requesterId: String, label: String?, runId: String?) -> ResolvedSession
+}
+
+public extension SessionTitleResolving {
+    func resolve(requesterId: String, label: String?) -> ResolvedSession {
+        resolve(requesterId: requesterId, label: label, runId: nil)
+    }
 }
 
 public enum RequesterIdParser {
-    /// Extracts `(agentKind, sessionUUID)` from strings like `"claude-code:00000000-..."` or `"codex:..."`.
-    public static func parse(_ requesterId: String) -> (agentKind: String?, sessionId: String) {
-        if let colonIndex = requesterId.firstIndex(of: ":") {
-            let kind = String(requesterId[..<colonIndex])
-            let rest = String(requesterId[requesterId.index(after: colonIndex)...])
-            return (kind.isEmpty ? nil : kind, rest)
+    /// Unwraps Simlock gateway-proxied requester IDs (`"gw:<gateway-id>:<inner-requester-id>"`).
+    public static func unwrapGatewayPrefix(_ requesterId: String) -> (gatewayId: String?, innerRequesterId: String) {
+        guard requesterId.hasPrefix("gw:") else {
+            return (nil, requesterId)
         }
-        return (nil, requesterId)
+        let afterPrefix = requesterId.dropFirst(3)
+        guard let nextColon = afterPrefix.firstIndex(of: ":") else {
+            return (nil, requesterId)
+        }
+        let gatewayId = String(afterPrefix[..<nextColon])
+        let inner = String(afterPrefix[afterPrefix.index(after: nextColon)...])
+        guard !gatewayId.isEmpty, !inner.isEmpty else {
+            return (nil, requesterId)
+        }
+        return (gatewayId, inner)
     }
 
-    public static func compactDisplay(_ requesterId: String) -> String {
-        let parsed = parse(requesterId)
+    /// Extracts `(agentKind, sessionUUID)` from strings like `"claude-code:00000000-..."`,
+    /// `"codex:..."`, or gateway-wrapped `"gw:<gateway-id>:claude-code:00000000-..."`.
+    public static func parse(_ requesterId: String) -> (agentKind: String?, sessionId: String) {
+        let (_, inner) = unwrapGatewayPrefix(requesterId)
+        if let colonIndex = inner.firstIndex(of: ":") {
+            let kind = String(inner[..<colonIndex])
+            let rest = String(inner[inner.index(after: colonIndex)...])
+            return (kind.isEmpty ? nil : kind, rest)
+        }
+        return (nil, inner)
+    }
+
+    public static func compactDisplay(_ requesterId: String, runId: String? = nil) -> String {
+        let (gatewayId, inner) = unwrapGatewayPrefix(requesterId)
+        let parsed = parse(inner)
         let shortId = parsed.sessionId.count > 8 ? String(parsed.sessionId.prefix(8)) : parsed.sessionId
+        if let runId, runId.hasPrefix("proxy-") {
+            return "프록시 리스 (\(shortId))"
+        }
         if let kind = parsed.agentKind {
             return "\(kind):\(shortId)"
+        }
+        if gatewayId != nil {
+            return "게이트웨이 리스 (\(shortId))"
         }
         return shortId
     }
@@ -184,10 +216,11 @@ public struct MapBackedTitleResolver: SessionTitleResolving {
         self.claudeTitles = claudeTitles
     }
 
-    public func resolve(requesterId: String, label: String?) -> ResolvedSession {
-        let parsed = RequesterIdParser.parse(requesterId)
+    public func resolve(requesterId: String, label: String?, runId: String? = nil) -> ResolvedSession {
+        let (_, inner) = RequesterIdParser.unwrapGatewayPrefix(requesterId)
+        let parsed = RequesterIdParser.parse(inner)
 
-        if let t3 = t3Titles[parsed.sessionId] ?? t3Titles[requesterId] {
+        if let t3 = t3Titles[parsed.sessionId] ?? t3Titles[inner] ?? t3Titles[requesterId] {
             return ResolvedSession(
                 displayTitle: t3.title,
                 source: .t3Thread,
@@ -218,7 +251,7 @@ public struct MapBackedTitleResolver: SessionTitleResolving {
         }
 
         return ResolvedSession(
-            displayTitle: RequesterIdParser.compactDisplay(requesterId),
+            displayTitle: RequesterIdParser.compactDisplay(requesterId, runId: runId),
             source: .requesterId,
             requesterId: requesterId,
             threadId: nil,

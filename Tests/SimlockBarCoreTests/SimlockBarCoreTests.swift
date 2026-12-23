@@ -359,4 +359,92 @@ final class SimlockBarCoreTests: XCTestCase {
             "SSH 종료 코드 255"
         )
     }
+
+    func testGatewayWrappedRequesterIdsUnwrapAndFormatProxyFallback() throws {
+        let wrappedClaude = "gw:8296bead-7f19-4cf8-9a13-6dd9f1ab9ace:claude-code:830e36e4-9810-4e0b-9698-bac4dc6198ee"
+        let parsedClaude = RequesterIdParser.parse(wrappedClaude)
+        XCTAssertEqual(parsedClaude.agentKind, "claude-code")
+        XCTAssertEqual(parsedClaude.sessionId, "830e36e4-9810-4e0b-9698-bac4dc6198ee")
+
+        let wrappedProxy = "gw:8296bead-7f19-4cf8-9a13-6dd9f1ab9ace:8b086608609b36440d2d4cc4003d3592"
+        let parsedProxy = RequesterIdParser.parse(wrappedProxy)
+        XCTAssertNil(parsedProxy.agentKind)
+        XCTAssertEqual(parsedProxy.sessionId, "8b086608609b36440d2d4cc4003d3592")
+
+        let resolver = MapBackedTitleResolver(
+            t3Titles: [
+                "830e36e4-9810-4e0b-9698-bac4dc6198ee": T3ThreadLookupResult(threadId: "thr-gw", title: "게이트웨이 경유 세션"),
+            ]
+        )
+
+        let resolvedClaude = resolver.resolve(requesterId: wrappedClaude, label: nil, runId: nil)
+        XCTAssertEqual(resolvedClaude.source, .t3Thread)
+        XCTAssertEqual(resolvedClaude.displayTitle, "게이트웨이 경유 세션")
+
+        let resolvedProxy = resolver.resolve(requesterId: wrappedProxy, label: nil, runId: "proxy-e55b526f64c82827")
+        XCTAssertEqual(resolvedProxy.source, .requesterId)
+        XCTAssertEqual(resolvedProxy.displayTitle, "프록시 리스 (8b086608)")
+
+        let resolvedGenericGateway = resolver.resolve(requesterId: wrappedProxy, label: nil, runId: nil)
+        XCTAssertEqual(resolvedGenericGateway.displayTitle, "게이트웨이 리스 (8b086608)")
+
+        // Gateway normalization prefers top-level gateway lease metadata over worker `gw:...` wrappers.
+        let gatewayJSON = """
+        {
+          "daemon": { "health": "running", "mode": "gateway", "version": "0.12.0" },
+          "leases": [
+            {
+              "id": "8b086608609b36440d2d4cc4003d3592",
+              "deviceId": "dev_1",
+              "requesterId": "8b086608609b36440d2d4cc4003d3592",
+              "grantedAt": 1797991360706,
+              "runId": "proxy-e55b526f64c82827"
+            },
+            {
+              "id": "lse_2",
+              "deviceId": "dev_2",
+              "requesterId": "claude-code:830e36e4-9810-4e0b-9698-bac4dc6198ee",
+              "grantedAt": 1797991400000,
+              "label": "gateway label"
+            }
+          ],
+          "workers": [
+            {
+              "id": "w1",
+              "label": "Junnos MacBook Air",
+              "connection": "connected",
+              "capacity": { "global": { "running": 2, "maxRunning": 2 } },
+              "devices": [
+                { "id": "dev_1", "spec": { "platform": "ios", "model": "iPhone 17 Pro", "osVersion": "27.0" }, "mode": "slim" },
+                { "id": "dev_2", "spec": { "platform": "ios", "model": "iPhone 17", "osVersion": "27.0" }, "mode": "slim" }
+              ],
+              "leases": [
+                {
+                  "id": "8b086608609b36440d2d4cc4003d3592",
+                  "deviceId": "dev_1",
+                  "requesterId": "gw:8296bead-7f19-4cf8-9a13-6dd9f1ab9ace:8b086608609b36440d2d4cc4003d3592",
+                  "grantedAt": 1797991360706
+                },
+                {
+                  "id": "lse_2",
+                  "deviceId": "dev_2",
+                  "requesterId": "gw:8296bead-7f19-4cf8-9a13-6dd9f1ab9ace:lse_2",
+                  "grantedAt": 1797991400000
+                }
+              ]
+            }
+          ]
+        }
+        """
+        let payload = try JSONDecoder().decode(SimlockStatusPayload.self, from: Data(gatewayJSON.utf8))
+        let result = StatusNormalizer.normalize(payload: payload, target: .defaultLocal, resolver: resolver)
+        guard case .online(let machines, _, _) = result else {
+            return XCTFail("Expected online result")
+        }
+        XCTAssertEqual(machines.count, 1)
+        XCTAssertEqual(machines[0].leases.count, 2)
+        XCTAssertEqual(machines[0].leases[0].session.displayTitle, "프록시 리스 (8b086608)")
+        XCTAssertEqual(machines[0].leases[1].session.displayTitle, "게이트웨이 경유 세션")
+        XCTAssertEqual(machines[0].leases[1].secondaryLabel, "gateway label")
+    }
 }
