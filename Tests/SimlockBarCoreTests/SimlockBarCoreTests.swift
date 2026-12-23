@@ -306,4 +306,57 @@ final class SimlockBarCoreTests: XCTestCase {
         XCTAssertEqual(reloaded.config.targets[1].shortName, "Pro")
         XCTAssertEqual(reloaded.config.targets[1].resolvedToken(), "slk_test_token")
     }
+
+    func testSSHArgumentsEnableAcceptNewAndTerminateOptions() {
+        let args = SimlockTargetFetcher.sshArguments(host: "junnos@100.80.227.8", remoteCommand: "simlock status --json")
+        XCTAssertEqual(
+            args,
+            [
+                "-o", "BatchMode=yes",
+                "-o", "StrictHostKeyChecking=accept-new",
+                "-o", "ConnectTimeout=4",
+                "-o", "ServerAliveInterval=3",
+                "--",
+                "junnos@100.80.227.8",
+                "simlock status --json",
+            ]
+        )
+    }
+
+    func testSSHErrorFormattingHandlesHostKeyMismatchAndStripsAcceptNewWarning() {
+        let changedStderr = """
+        @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+        @    WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!     @
+        @@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@@
+        Offending ED25519 key in /Users/test/.ssh/known_hosts:12
+        Host key verification failed.
+        """
+        XCTAssertEqual(
+            SimlockTargetFetcher.formatSSHError(stderr: changedStderr, exitCode: 255),
+            "원격 호스트 키가 변경되어 연결을 차단했습니다. 기기를 재설치했다면 ~/.ssh/known_hosts에서 기존 키를 제거하세요."
+        )
+
+        let acceptThenAuthFail = """
+        Warning: Permanently added '100.80.227.8' (ED25519) to the list of known hosts.
+        junnos@100.80.227.8: Permission denied (publickey).
+        """
+        XCTAssertEqual(
+            SimlockTargetFetcher.formatSSHError(stderr: acceptThenAuthFail, exitCode: 255),
+            "SSH 인증에 실패했습니다. 공개키 인증이나 SSH 에이전트 설정을 확인하세요."
+        )
+
+        let acceptThenCommandFail = """
+        Warning: Permanently added '100.80.227.8' (ED25519) to the list of known hosts.
+        zsh:1: command not found: simlock
+        """
+        XCTAssertEqual(
+            SimlockTargetFetcher.formatSSHError(stderr: acceptThenCommandFail, exitCode: 127),
+            "zsh:1: command not found: simlock"
+        )
+
+        XCTAssertEqual(
+            SimlockTargetFetcher.formatSSHError(stderr: "   \n", exitCode: 255),
+            "SSH 종료 코드 255"
+        )
+    }
 }

@@ -209,16 +209,43 @@ public struct SimlockTargetFetcher: Sendable {
         return map
     }
 
-    private func runSSH(host: String, remoteCommand: String) throws -> Data {
-        let process = Process()
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/ssh")
-        process.arguments = [
+    static func sshArguments(host: String, remoteCommand: String) -> [String] {
+        [
             "-o", "BatchMode=yes",
+            "-o", "StrictHostKeyChecking=accept-new",
             "-o", "ConnectTimeout=4",
             "-o", "ServerAliveInterval=3",
+            "--",
             host,
             remoteCommand,
         ]
+    }
+
+    static func formatSSHError(stderr: String, exitCode: Int32) -> String {
+        let filteredLines = stderr
+            .split(whereSeparator: \.isNewline)
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty && !$0.hasPrefix("Warning: Permanently added ") }
+        let cleaned = filteredLines.joined(separator: "\n")
+
+        if cleaned.contains("REMOTE HOST IDENTIFICATION HAS CHANGED")
+            || (cleaned.contains("Host key") && cleaned.contains("has changed"))
+        {
+            return "원격 호스트 키가 변경되어 연결을 차단했습니다. 기기를 재설치했다면 ~/.ssh/known_hosts에서 기존 키를 제거하세요."
+        }
+        if cleaned.contains("Host key verification failed") {
+            return "호스트 키 확인에 실패했습니다. ~/.ssh/known_hosts를 확인하세요."
+        }
+        if cleaned.contains("Permission denied") {
+            return "SSH 인증에 실패했습니다. 공개키 인증이나 SSH 에이전트 설정을 확인하세요."
+        }
+        return cleaned.isEmpty ? "SSH 종료 코드 \(exitCode)" : cleaned
+    }
+
+    private func runSSH(host: String, remoteCommand: String) throws -> Data {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/ssh")
+        process.arguments = Self.sshArguments(host: host, remoteCommand: remoteCommand)
         let outPipe = Pipe()
         let errPipe = Pipe()
         process.standardOutput = outPipe
@@ -230,9 +257,8 @@ public struct SimlockTargetFetcher: Sendable {
         process.waitUntilExit()
 
         guard process.terminationStatus == 0 else {
-            let errText = String(data: errData, encoding: .utf8)?
-                .trimmingCharacters(in: .whitespacesAndNewlines) ?? "exit \(process.terminationStatus)"
-            throw FetchError.sshFailed(errText.isEmpty ? "SSH 종료 코드 \(process.terminationStatus)" : errText)
+            let errText = String(data: errData, encoding: .utf8) ?? ""
+            throw FetchError.sshFailed(Self.formatSSHError(stderr: errText, exitCode: process.terminationStatus))
         }
         return outData
     }
