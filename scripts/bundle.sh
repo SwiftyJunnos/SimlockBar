@@ -8,7 +8,15 @@ APP_VERSION="${APP_VERSION:-0.0.0}"
 SIGN_IDENTITY="${SIGN_IDENTITY:--}"
 SPARKLE_FEED_URL="${SPARKLE_FEED_URL:-}"
 SPARKLE_PUBLIC_KEY="${SPARKLE_PUBLIC_KEY:-}"
-BUILD_FLAGS=(-c release)
+MIN_MACOS_VERSION="13.0"
+SDK_VERSION="$(xcrun --show-sdk-version)"
+# SwiftPM links executables via `swiftc` -> `clang --sysroot`, which falls back to sdk=minos (13.0)
+# when SDKROOT is stripped. Passing -platform_version stamps the real SDK version into LC_BUILD_VERSION
+# so AppKit/SwiftUI does not fall back to legacy macOS 13 MenuBarExtra window chrome and sizing.
+BUILD_FLAGS=(
+  -c release
+  -Xlinker -platform_version -Xlinker macos -Xlinker "$MIN_MACOS_VERSION" -Xlinker "$SDK_VERSION"
+)
 if [[ "${UNIVERSAL:-0}" == "1" ]]; then
   BUILD_FLAGS+=(--arch arm64 --arch x86_64)
 fi
@@ -104,7 +112,7 @@ cat > "$BUILD_APP/Contents/Info.plist" <<PLIST
   <key>CFBundleVersion</key>
   <string>${APP_VERSION}</string>
   <key>LSMinimumSystemVersion</key>
-  <string>13.0</string>
+  <string>${MIN_MACOS_VERSION}</string>
   <key>LSUIElement</key>
   <true/>
   <key>NSHighResolutionCapable</key>
