@@ -108,8 +108,25 @@ struct PopoverContentView: View {
                 .padding(PopoverMetrics.margin)
             }
 
-        case .offline(let message):
-            UnavailableSection(title: target.name, status: L10n.string("popover.offline.status"), detail: message)
+        case .offline(let message, let reason):
+            UnavailableSection(
+                title: target.name,
+                status: L10n.string("popover.offline.status"),
+                detail: message,
+                recovery: reason == .daemonNotRunning
+                    ? viewModel.localDaemonEnvironment(for: target).map { env in
+                        LocalDaemonRecoveryContext(
+                            targetID: target.id,
+                            environment: env,
+                            actionState: viewModel.localDaemonActionState(for: target),
+                            copiedItemID: viewModel.copiedItemID,
+                            onStart: { viewModel.runLocalDaemonAction(.start, for: target) },
+                            onInstall: { viewModel.runLocalDaemonAction(.install, for: target) },
+                            onCopyCommand: viewModel.copyToClipboard
+                        )
+                    }
+                    : nil
+            )
         }
     }
 
@@ -376,28 +393,171 @@ private struct SlotBar: View {
     }
 }
 
+private struct LocalDaemonRecoveryContext {
+    let targetID: String
+    let environment: LocalDaemonEnvironmentStatus
+    let actionState: LocalDaemonActionState
+    let copiedItemID: String?
+    let onStart: () -> Void
+    let onInstall: () -> Void
+    let onCopyCommand: (_ text: String, _ itemID: String) -> Void
+}
+
 private struct UnavailableSection: View {
     let title: String
     let status: String
     let detail: String
+    var recovery: LocalDaemonRecoveryContext?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(title)
-                    .font(.headline)
-                    .lineLimit(1)
-                Spacer(minLength: 0)
-                StatusLabel(text: status, systemImage: "xmark.circle.fill", tint: .red)
+        VStack(alignment: .leading, spacing: 10) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(title)
+                        .font(.headline)
+                        .lineLimit(1)
+                    Spacer(minLength: 0)
+                    StatusLabel(text: status, systemImage: "xmark.circle.fill", tint: .red)
+                }
+                Text(detail)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(3)
+                    .help(detail)
             }
-            Text(detail)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .lineLimit(3)
-                .help(detail)
+
+            if let recovery {
+                LocalDaemonRecoveryBar(context: recovery)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(PopoverMetrics.margin)
+    }
+}
+
+private struct LocalDaemonRecoveryBar: View {
+    let context: LocalDaemonRecoveryContext
+
+    private var startCommand: String {
+        context.environment.displayCommand(for: .start)
+    }
+
+    private var installCommand: String {
+        context.environment.displayCommand(for: .install)
+    }
+
+    private var copyItemID: String {
+        "daemon-cmd-\(context.targetID)"
+    }
+
+    private var isCommandCopied: Bool {
+        context.copiedItemID == copyItemID
+    }
+
+    private var isRunning: Bool {
+        if case .running = context.actionState { return true }
+        return false
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            if context.environment.isCLIAvailable {
+                HStack(spacing: 8) {
+                    Button(action: context.onStart) {
+                        if case .running(.start) = context.actionState {
+                            HStack(spacing: 5) {
+                                ProgressView().controlSize(.mini)
+                                Text(L10n.string("popover.offline.starting_daemon"))
+                            }
+                        } else {
+                            Text(L10n.string("popover.offline.start_daemon"))
+                        }
+                    }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(isRunning)
+                    .help(L10n.format("popover.offline.start_daemon.help", startCommand))
+
+                    if !context.environment.servicesInstalled {
+                        Button(action: context.onInstall) {
+                            if case .running(.install) = context.actionState {
+                                HStack(spacing: 5) {
+                                    ProgressView().controlSize(.mini)
+                                    Text(L10n.string("popover.offline.installing_service"))
+                                }
+                            } else {
+                                Text(L10n.string("popover.offline.install_service"))
+                            }
+                        }
+                        .buttonStyle(.bordered)
+                        .disabled(isRunning)
+                        .help(L10n.format("popover.offline.install_service.help", installCommand))
+                    }
+
+                    Spacer(minLength: 4)
+
+                    Button(action: { context.onCopyCommand(startCommand, copyItemID) }) {
+                        Image(systemName: isCommandCopied ? "checkmark" : "doc.on.doc")
+                            .foregroundStyle(.secondary)
+                            .frame(width: 24, height: 22)
+                            .hoverHighlight()
+                    }
+                    .buttonStyle(.plain)
+                    .help(L10n.format("popover.offline.copy_command.help", startCommand))
+                    .accessibilityLabel(L10n.string("popover.offline.copy_command.accessibility"))
+                }
+                .controlSize(.small)
+
+                if case .failed(let errorMessage) = context.actionState {
+                    Label {
+                        Text(errorMessage)
+                            .fixedSize(horizontal: false, vertical: true)
+                    } icon: {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.orange)
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(3)
+                    .help(errorMessage)
+                }
+            } else {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(L10n.string("popover.offline.command_hint"))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+
+                    Button(action: { context.onCopyCommand(startCommand, copyItemID) }) {
+                        HStack(spacing: 6) {
+                            Text(startCommand)
+                                .font(.system(.caption, design: .monospaced))
+                                .foregroundStyle(.primary)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                            Spacer(minLength: 4)
+                            if isCommandCopied {
+                                Text(L10n.string("popover.row.copied"))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            } else {
+                                Image(systemName: "doc.on.doc")
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .padding(.horizontal, 8)
+                        .padding(.vertical, 5)
+                        .background(
+                            RoundedRectangle(cornerRadius: 6, style: .continuous)
+                                .fill(Color.primary.opacity(0.06))
+                        )
+                        .hoverHighlight()
+                    }
+                    .buttonStyle(.plain)
+                    .help(L10n.format("popover.offline.copy_command.help", startCommand))
+                    .accessibilityLabel(L10n.string("popover.offline.copy_command.accessibility"))
+                }
+            }
+        }
     }
 }
 

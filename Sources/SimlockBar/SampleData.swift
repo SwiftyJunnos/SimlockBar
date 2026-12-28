@@ -8,8 +8,10 @@ struct SampleData {
     let snapshot: MonitorSnapshot
     let config: MonitorConfig
     var pendingUpdate: AppUpdater.PendingUpdate?
+    var localDaemonEnvironments: [String: LocalDaemonEnvironmentStatus] = [:]
+    var localDaemonStates: [String: LocalDaemonActionState] = [:]
 
-    static let all = [fleet, idle, crowded]
+    static let all = [fleet, idle, crowded, offlineLocal, offlineNoCLI]
 
     private static let now = Date()
 
@@ -56,6 +58,78 @@ struct SampleData {
         }),
         config: config,
         pendingUpdate: .needsConfirmation(version: "1.1.0")
+    )
+
+    private static let offlineLocal = SampleData(
+        name: "offline-local",
+        snapshot: MonitorSnapshot(
+            targets: [
+                TargetStatus(
+                    id: "local",
+                    name: TargetConfig.defaultLocal.name,
+                    shortName: "Pro",
+                    kind: .localAuto,
+                    result: .offline(
+                        message: L10n.string("error.socket.daemon_not_running"),
+                        reason: .daemonNotRunning
+                    )
+                ),
+                TargetStatus(
+                    id: "ssh",
+                    name: "Macbook Air",
+                    shortName: "Air",
+                    kind: .ssh,
+                    result: .online(
+                        machines: [
+                            machine(
+                                "Macbook Air", running: 1, max: 2, ios: 1, android: 0, cpu: 42, memory: 7.8,
+                                leases: [
+                                    lease("contract", "contract", device: "iPhone 18 Pro", minutes: 0, ttl: 15),
+                                ]
+                            ),
+                        ],
+                        gatewayQueue: [],
+                        daemonMode: "worker"
+                    )
+                ),
+            ],
+            updatedAt: now
+        ),
+        config: config,
+        localDaemonEnvironments: [
+            "local": LocalDaemonEnvironmentStatus(
+                cliPath: "/Users/sample/.cache/.bun/bin/simlock",
+                roles: [.gateway, .worker],
+                servicesInstalled: false
+            ),
+        ]
+    )
+
+    private static let offlineNoCLI = SampleData(
+        name: "offline-no-cli",
+        snapshot: MonitorSnapshot(
+            targets: [
+                TargetStatus(
+                    id: "local",
+                    name: TargetConfig.defaultLocal.name,
+                    shortName: "Pro",
+                    kind: .localWorker,
+                    result: .offline(
+                        message: L10n.string("error.socket.daemon_not_running"),
+                        reason: .daemonNotRunning
+                    )
+                ),
+            ],
+            updatedAt: now
+        ),
+        config: config,
+        localDaemonEnvironments: [
+            "local": LocalDaemonEnvironmentStatus(
+                cliPath: nil,
+                roles: [.worker],
+                servicesInstalled: false
+            ),
+        ]
     )
 
     private static let config = MonitorConfig(targets: [

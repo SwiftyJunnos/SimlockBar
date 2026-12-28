@@ -30,6 +30,7 @@
 "queue.reason.behind_earlier_request" = "等待先前請求";
 "queue.reason.waiting_for_device" = "正在準備裝置";
 
+"error.socket.daemon_not_running" = "Simlock 守護程式未執行。";
 "error.socket.not_found" = "找不到 Simlock Socket (%@)";
 "error.socket.create_failed" = "建立 Socket 失敗 (errno %d)";
 "error.socket.connect_failed" = "連線至 Simlock 守護程式失敗 (%1$@, errno %2$d)";
@@ -50,12 +51,25 @@
 "error.ssh.auth_failed" = "SSH 驗證失敗。請檢查公鑰驗證或 SSH 代理程式設定。";
 "error.ssh.exit_code" = "SSH 結束代碼 %d";
 
+"error.daemon_control.cli_not_found" = "無法在這台 Mac 上找到 simlock CLI。";
+"error.daemon_control.exit_code" = "simlock 結束代碼 %d";
+"error.daemon_control.timed_out" = "等待 Simlock 守護程式回應逾時。";
+
 "popover.loading.accessibility" = "正在載入 Simlock 狀態";
 "popover.stale_notice" = "%@前更新";
 "popover.no_workers.status" = "無工作節點";
 "popover.no_workers.detail" = "沒有 Simlock 工作節點連線至 Gateway。";
 "popover.gateway_queue.title" = "正在尋找可分配的裝置 %lld";
 "popover.offline.status" = "未連線";
+"popover.offline.start_daemon" = "啟動守護程式";
+"popover.offline.starting_daemon" = "正在啟動…";
+"popover.offline.install_service" = "註冊自動啟動";
+"popover.offline.installing_service" = "正在註冊…";
+"popover.offline.start_daemon.help" = "執行 %@ 以啟動本機 Simlock 守護程式。";
+"popover.offline.install_service.help" = "執行 %@ 註冊 LaunchAgent，確保結束或重新開機後自動保持執行。";
+"popover.offline.copy_command.help" = "複製命令：%@";
+"popover.offline.copy_command.accessibility" = "複製命令";
+"popover.offline.command_hint" = "在終端機中執行以啟動守護程式：";
 "popover.empty.title" = "沒有正在監控的裝置";
 "popover.empty.subtitle" = "請在設定中加入或啟用裝置。";
 "popover.empty.open_settings" = "開啟設定";

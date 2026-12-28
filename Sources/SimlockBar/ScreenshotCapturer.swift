@@ -28,7 +28,12 @@ enum ScreenshotCapturer {
             captureEditor(viewModel: live, in: outputDirectory)
             for sample in SampleData.all {
                 let viewModel = MonitorViewModel(autoStartPolling: false)
-                viewModel.showSample(snapshot: sample.snapshot, config: sample.config)
+                viewModel.showSample(
+                    snapshot: sample.snapshot,
+                    config: sample.config,
+                    localDaemonEnvironments: sample.localDaemonEnvironments,
+                    localDaemonStates: sample.localDaemonStates
+                )
                 let updater = AppUpdater(startsUpdater: false)
                 updater.showSample(pendingUpdate: sample.pendingUpdate)
                 capture(viewModel: viewModel, updater: updater, name: "sample-\(sample.name)", in: outputDirectory)

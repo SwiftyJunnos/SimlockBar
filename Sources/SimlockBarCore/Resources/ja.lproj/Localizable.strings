@@ -30,6 +30,7 @@
 "queue.reason.behind_earlier_request" = "先行リクエスト待ち";
 "queue.reason.waiting_for_device" = "デバイス準備中";
 
+"error.socket.daemon_not_running" = "Simlock デーモンが実行されていません。";
 "error.socket.not_found" = "Simlock ソケットが見つかりません (%@)";
 "error.socket.create_failed" = "ソケットの作成に失敗しました (errno %d)";
 "error.socket.connect_failed" = "Simlock デーモンへの接続に失敗しました (%1$@, errno %2$d)";
@@ -50,12 +51,25 @@
 "error.ssh.auth_failed" = "SSH 認証に失敗しました。公開鍵認証や SSH エージェントの設定を確認してください。";
 "error.ssh.exit_code" = "SSH 終了コード %d";
 
+"error.daemon_control.cli_not_found" = "この Mac で simlock CLI が見つかりませんでした。";
+"error.daemon_control.exit_code" = "simlock 終了コード %d";
+"error.daemon_control.timed_out" = "Simlock デーモンの応答がタイムアウトしました。";
+
 "popover.loading.accessibility" = "Simlock ステータスを読み込み中";
 "popover.stale_notice" = "%@前の情報";
 "popover.no_workers.status" = "ワーカーなし";
 "popover.no_workers.detail" = "Gateway に接続されている Simlock ワーカーがありません。";
 "popover.gateway_queue.title" = "割り当て先を検索中 %lld";
 "popover.offline.status" = "未接続";
+"popover.offline.start_daemon" = "デーモンを起動";
+"popover.offline.starting_daemon" = "起動中…";
+"popover.offline.install_service" = "自動起動を登録";
+"popover.offline.installing_service" = "登録中…";
+"popover.offline.start_daemon.help" = "%@ を実行してローカルの Simlock デーモンを起動します。";
+"popover.offline.install_service.help" = "%@ を実行して LaunchAgent を登録し、終了や再起動後も自動的に維持します。";
+"popover.offline.copy_command.help" = "コマンドをコピー: %@";
+"popover.offline.copy_command.accessibility" = "コマンドをコピー";
+"popover.offline.command_hint" = "ターミナルで実行してデーモンを起動してください:";
 "popover.empty.title" = "監視中のマシンがありません";
 "popover.empty.subtitle" = "設定からマシンを追加するか有効にしてください。";
 "popover.empty.open_settings" = "設定を開く";

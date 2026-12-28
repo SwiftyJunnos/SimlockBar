@@ -30,6 +30,7 @@
 "queue.reason.behind_earlier_request" = "선행 요청 대기";
 "queue.reason.waiting_for_device" = "기기 준비 중";
 
+"error.socket.daemon_not_running" = "Simlock 데몬이 실행 중이지 않습니다.";
 "error.socket.not_found" = "Simlock 소켓 없음 (%@)";
 "error.socket.create_failed" = "소켓 생성 실패 (errno %d)";
 "error.socket.connect_failed" = "Simlock 데몬 연결 실패 (%1$@, errno %2$d)";
@@ -50,12 +51,25 @@
 "error.ssh.auth_failed" = "SSH 인증에 실패했습니다. 공개키 인증이나 SSH 에이전트 설정을 확인하세요.";
 "error.ssh.exit_code" = "SSH 종료 코드 %d";
 
+"error.daemon_control.cli_not_found" = "이 Mac에서 simlock CLI를 찾지 못했습니다.";
+"error.daemon_control.exit_code" = "simlock 종료 코드 %d";
+"error.daemon_control.timed_out" = "Simlock 데몬 응답 대기 시간이 초과되었습니다.";
+
 "popover.loading.accessibility" = "Simlock 상태를 불러오는 중";
 "popover.stale_notice" = "%@ 전 정보";
 "popover.no_workers.status" = "워커 없음";
 "popover.no_workers.detail" = "Gateway에 연결된 Simlock 워커가 없습니다.";
 "popover.gateway_queue.title" = "배정할 기기를 찾는 중 %lld";
 "popover.offline.status" = "연결 안 됨";
+"popover.offline.start_daemon" = "데몬 시작";
+"popover.offline.starting_daemon" = "시작하는 중…";
+"popover.offline.install_service" = "자동 실행 등록";
+"popover.offline.installing_service" = "등록하는 중…";
+"popover.offline.start_daemon.help" = "%@ 명령을 실행해 로컬 Simlock 데몬을 시작합니다.";
+"popover.offline.install_service.help" = "%@ 명령을 실행해 LaunchAgent로 등록합니다. 종료되거나 재부팅되어도 자동으로 유지됩니다.";
+"popover.offline.copy_command.help" = "명령 복사: %@";
+"popover.offline.copy_command.accessibility" = "명령 복사";
+"popover.offline.command_hint" = "터미널에서 실행해 데몬을 시작하세요:";
 "popover.empty.title" = "모니터링하는 기기가 없습니다";
 "popover.empty.subtitle" = "설정에서 기기를 추가하거나 켜세요.";
 "popover.empty.open_settings" = "설정 열기";

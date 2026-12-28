@@ -592,4 +592,147 @@ final class SimlockBarCoreTests: XCTestCase {
             }
         }
     }
+
+    func testSocketDaemonNotRunningErrorsAndLocalizedDescriptions() {
+        XCTAssertTrue(SimlockSocketError.socketNotFound("/tmp/daemon.sock").isDaemonNotRunning)
+        XCTAssertTrue(SimlockSocketError.connectFailed("/tmp/daemon.sock", ECONNREFUSED).isDaemonNotRunning)
+        XCTAssertTrue(SimlockSocketError.connectFailed("/tmp/daemon.sock", ENOENT).isDaemonNotRunning)
+        XCTAssertFalse(SimlockSocketError.connectFailed("/tmp/daemon.sock", EACCES).isDaemonNotRunning)
+        XCTAssertFalse(SimlockSocketError.unexpectedEOF.isDaemonNotRunning)
+
+        let expected: [(String, String)] = [
+            ("en", "Simlock daemon is not running."),
+            ("ko", "Simlock 데몬이 실행 중이지 않습니다."),
+            ("ja", "Simlock デーモンが実行されていません。"),
+            ("zh-Hans", "Simlock 守护进程未运行。"),
+            ("zh-Hant", "Simlock 守護程式未執行。"),
+        ]
+        for (lang, text) in expected {
+            L10n.withLanguage(lang) {
+                XCTAssertEqual(SimlockSocketError.connectFailed("/tmp/daemon.sock", ECONNREFUSED).localizedDescription, text, lang)
+                XCTAssertEqual(SimlockSocketError.connectFailed("/tmp/daemon.sock", ENOENT).localizedDescription, text, lang)
+            }
+        }
+
+        L10n.withLanguage("ko") {
+            XCTAssertTrue(
+                SimlockSocketError.connectFailed("/tmp/daemon.sock", EACCES).localizedDescription.contains("errno \(EACCES)")
+            )
+        }
+    }
+
+    func testLocalDaemonRoleResolutionAndServiceDetection() throws {
+        let tmpRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("simlockbar-daemon-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tmpRoot) }
+
+        let simlockHome = tmpRoot.appendingPathComponent(".simlock", isDirectory: true)
+        let gatewayDir = simlockHome.appendingPathComponent("gateway", isDirectory: true)
+        let launchAgents = tmpRoot.appendingPathComponent("LaunchAgents", isDirectory: true)
+        try FileManager.default.createDirectory(at: simlockHome, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: launchAgents, withIntermediateDirectories: true)
+
+        XCTAssertEqual(LocalSimlockDaemonController.rolesToManage(for: .localWorker, simlockHome: simlockHome), [.worker])
+        XCTAssertEqual(LocalSimlockDaemonController.rolesToManage(for: .localGateway, simlockHome: simlockHome), [.gateway])
+        XCTAssertEqual(LocalSimlockDaemonController.rolesToManage(for: .http, simlockHome: simlockHome), [])
+        XCTAssertEqual(LocalSimlockDaemonController.rolesToManage(for: .ssh, simlockHome: simlockHome), [])
+        XCTAssertEqual(LocalSimlockDaemonController.rolesToManage(for: .socket, simlockHome: simlockHome), [])
+
+        // Empty / worker-only `~/.simlock` -> worker only.
+        XCTAssertEqual(LocalSimlockDaemonController.rolesToManage(for: .localAuto, simlockHome: simlockHome), [.worker])
+
+        // Gateway-only `~/.simlock/gateway/config.json` -> gateway only.
+        try FileManager.default.createDirectory(at: gatewayDir, withIntermediateDirectories: true)
+        try "{}".write(to: gatewayDir.appendingPathComponent("config.json"), atomically: true, encoding: .utf8)
+        XCTAssertEqual(LocalSimlockDaemonController.rolesToManage(for: .localAuto, simlockHome: simlockHome), [.gateway])
+
+        // Gateway + worker configs -> gateway first, then worker.
+        try "{}".write(to: simlockHome.appendingPathComponent("config.json"), atomically: true, encoding: .utf8)
+        let roles = LocalSimlockDaemonController.rolesToManage(for: .localAuto, simlockHome: simlockHome)
+        XCTAssertEqual(roles, [.gateway, .worker])
+
+        let env = LocalDaemonEnvironmentStatus(cliPath: "/usr/local/bin/simlock", roles: roles, servicesInstalled: false)
+        XCTAssertEqual(env.displayCommand(for: .start), "simlock --gateway daemon start && simlock daemon start")
+        XCTAssertEqual(env.displayCommand(for: .install), "simlock --gateway daemon install && simlock daemon install")
+
+        // Service installation detection requires all managed roles to have plists.
+        XCTAssertFalse(LocalSimlockDaemonController.areServicesInstalled(roles: roles, launchAgentsDirectory: launchAgents))
+        try "".write(
+            to: launchAgents.appendingPathComponent("com.callstack.simlock.worker.plist"),
+            atomically: true,
+            encoding: .utf8
+        )
+        XCTAssertFalse(LocalSimlockDaemonController.areServicesInstalled(roles: roles, launchAgentsDirectory: launchAgents))
+        try "".write(
+            to: launchAgents.appendingPathComponent("com.callstack.simlock.gateway.plist"),
+            atomically: true,
+            encoding: .utf8
+        )
+        XCTAssertTrue(LocalSimlockDaemonController.areServicesInstalled(roles: roles, launchAgentsDirectory: launchAgents))
+    }
+
+    func testLocalDaemonControllerDiscoveryAndExecution() throws {
+        let tmpRoot = FileManager.default.temporaryDirectory
+            .appendingPathComponent("simlockbar-cli-\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: tmpRoot) }
+
+        let binDir = tmpRoot.appendingPathComponent("bin", isDirectory: true)
+        let simlockHome = tmpRoot.appendingPathComponent(".simlock", isDirectory: true)
+        let gatewayDir = simlockHome.appendingPathComponent("gateway", isDirectory: true)
+        try FileManager.default.createDirectory(at: binDir, withIntermediateDirectories: true)
+        try FileManager.default.createDirectory(at: gatewayDir, withIntermediateDirectories: true)
+        try "{}".write(to: simlockHome.appendingPathComponent("config.json"), atomically: true, encoding: .utf8)
+        try "{}".write(to: gatewayDir.appendingPathComponent("config.json"), atomically: true, encoding: .utf8)
+
+        let fakeCLI = binDir.appendingPathComponent("simlock")
+        let logFile = tmpRoot.appendingPathComponent("invocations.log")
+
+        // Non-executable file must be ignored by findCLI.
+        try "#!/bin/sh\nexit 0\n".write(to: fakeCLI, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o644], ofItemAtPath: fakeCLI.path)
+        XCTAssertNil(LocalSimlockDaemonController.findCLI(in: [binDir.path]))
+
+        // Executable fake CLI records every invocation.
+        let script = """
+        #!/bin/sh
+        echo "$@" >> "\(logFile.path)"
+        if [ "$FAIL_SIMLOCK" = "1" ]; then
+          echo "Simulated daemon failure" >&2
+          exit 2
+        fi
+        exit 0
+        """
+        try script.write(to: fakeCLI, atomically: true, encoding: .utf8)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: fakeCLI.path)
+        XCTAssertEqual(LocalSimlockDaemonController.findCLI(in: [binDir.path]), fakeCLI.path)
+
+        let controller = LocalSimlockDaemonController(homeDirectory: tmpRoot, timeoutSeconds: 10)
+        try controller.run(
+            action: .install,
+            for: .localAuto,
+            simlockHome: simlockHome,
+            cliPathOverride: fakeCLI.path,
+            baseEnvironment: ["PATH": "/usr/bin:/bin"]
+        )
+
+        let recorded = try String(contentsOf: logFile, encoding: .utf8)
+            .split(whereSeparator: \.isNewline)
+            .map(String.init)
+        XCTAssertEqual(recorded, [
+            "--gateway daemon install",
+            "daemon install",
+        ])
+
+        XCTAssertThrowsError(
+            try controller.run(
+                action: .start,
+                for: .localWorker,
+                simlockHome: simlockHome,
+                cliPathOverride: fakeCLI.path,
+                baseEnvironment: ["PATH": "/usr/bin:/bin", "FAIL_SIMLOCK": "1"]
+            )
+        ) { error in
+            XCTAssertEqual(error as? LocalDaemonControlError, .commandFailed("Simulated daemon failure"))
+        }
+    }
 }

@@ -67,6 +67,21 @@ public struct SimlockTargetFetcher: Sendable {
                 result: normalized
             )
         } catch {
+            if target.kind.isLocalManagedDaemon,
+               let socketError = error as? SimlockSocketError,
+               socketError.isDaemonNotRunning
+            {
+                return TargetStatus(
+                    id: target.id,
+                    name: target.name,
+                    shortName: shortName,
+                    kind: target.kind,
+                    result: .offline(
+                        message: L10n.string("error.socket.daemon_not_running"),
+                        reason: .daemonNotRunning
+                    )
+                )
+            }
             return TargetStatus(
                 id: target.id,
                 name: target.name,

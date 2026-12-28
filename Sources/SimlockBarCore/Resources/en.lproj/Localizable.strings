@@ -30,6 +30,7 @@
 "queue.reason.behind_earlier_request" = "Behind earlier request";
 "queue.reason.waiting_for_device" = "Preparing device";
 
+"error.socket.daemon_not_running" = "Simlock daemon is not running.";
 "error.socket.not_found" = "Simlock socket not found (%@)";
 "error.socket.create_failed" = "Failed to create socket (errno %d)";
 "error.socket.connect_failed" = "Failed to connect to Simlock daemon (%1$@, errno %2$d)";
@@ -50,12 +51,25 @@
 "error.ssh.auth_failed" = "SSH authentication failed. Check your public key or SSH agent configuration.";
 "error.ssh.exit_code" = "SSH exited with code %d";
 
+"error.daemon_control.cli_not_found" = "Could not find the simlock CLI on this Mac.";
+"error.daemon_control.exit_code" = "simlock exited with code %d";
+"error.daemon_control.timed_out" = "Timed out while waiting for the Simlock daemon.";
+
 "popover.loading.accessibility" = "Loading Simlock status";
 "popover.stale_notice" = "Updated %@ ago";
 "popover.no_workers.status" = "No workers";
 "popover.no_workers.detail" = "No Simlock workers are connected to the Gateway.";
 "popover.gateway_queue.title" = "Finding a device %lld";
 "popover.offline.status" = "Not connected";
+"popover.offline.start_daemon" = "Start Daemon";
+"popover.offline.starting_daemon" = "Starting…";
+"popover.offline.install_service" = "Install Service";
+"popover.offline.installing_service" = "Installing…";
+"popover.offline.start_daemon.help" = "Runs %@ to start the local Simlock daemon.";
+"popover.offline.install_service.help" = "Runs %@ to register a LaunchAgent so Simlock stays running automatically.";
+"popover.offline.copy_command.help" = "Copy command: %@";
+"popover.offline.copy_command.accessibility" = "Copy command";
+"popover.offline.command_hint" = "Run in Terminal to start Simlock:";
 "popover.empty.title" = "No machines being monitored";
 "popover.empty.subtitle" = "Add or enable a machine in Settings.";
 "popover.empty.open_settings" = "Open Settings";

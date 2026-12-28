@@ -262,9 +262,14 @@ public struct MachineNode: Identifiable, Equatable, Sendable {
     }
 }
 
+public enum OfflineReason: Equatable, Sendable {
+    case daemonNotRunning
+    case other
+}
+
 public enum TargetFetchResult: Equatable, Sendable {
     case online(machines: [MachineNode], gatewayQueue: [QueueInfo], daemonMode: String?)
-    case offline(message: String)
+    case offline(message: String, reason: OfflineReason = .other)
 }
 
 public struct TargetStatus: Identifiable, Equatable, Sendable {

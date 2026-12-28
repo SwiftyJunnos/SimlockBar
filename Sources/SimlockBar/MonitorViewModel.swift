@@ -9,6 +9,12 @@ enum ConnectionTestResult: Equatable {
     case failure(String)
 }
 
+enum LocalDaemonActionState: Equatable {
+    case idle
+    case running(LocalDaemonAction)
+    case failed(String)
+}
+
 @MainActor
 final class MonitorViewModel: ObservableObject {
     @Published private(set) var snapshot: MonitorSnapshot?
@@ -20,9 +26,12 @@ final class MonitorViewModel: ObservableObject {
     @Published private(set) var copiedItemID: String?
     @Published private(set) var launchAtLogin: Bool = false
     @Published private(set) var loginItemError: String?
+    @Published private(set) var localDaemonStates: [String: LocalDaemonActionState] = [:]
+    @Published private(set) var localDaemonEnvironments: [String: LocalDaemonEnvironmentStatus] = [:]
 
     private let isLive: Bool
     private let fetcher = SimlockTargetFetcher()
+    private let daemonController = LocalSimlockDaemonController()
     private var pollTask: Task<Void, Never>?
     private var tickTask: Task<Void, Never>?
     private var clearCopiedTask: Task<Void, Never>?
@@ -46,10 +55,17 @@ final class MonitorViewModel: ObservableObject {
 
     #if DEBUG
     /// Fills the views with fixed data so that every state can be captured without a real Simlock fleet.
-    func showSample(snapshot: MonitorSnapshot, config: MonitorConfig? = nil) {
+    func showSample(
+        snapshot: MonitorSnapshot,
+        config: MonitorConfig? = nil,
+        localDaemonEnvironments: [String: LocalDaemonEnvironmentStatus] = [:],
+        localDaemonStates: [String: LocalDaemonActionState] = [:]
+    ) {
         self.snapshot = snapshot
         self.now = snapshot.updatedAt
         if let config { self.config = config }
+        self.localDaemonEnvironments = localDaemonEnvironments
+        self.localDaemonStates = localDaemonStates
     }
     #endif
 
@@ -193,7 +209,7 @@ final class MonitorViewModel: ObservableObject {
                 parts.append(L10n.format("popover.machine.queue_title", Int64(queued)))
             }
             return .success(parts.joined(separator: " · "))
-        case .offline(let message):
+        case .offline(let message, _):
             return .failure(message)
         }
     }
@@ -241,8 +257,58 @@ final class MonitorViewModel: ObservableObject {
         }
     }
 
+    func localDaemonEnvironment(for target: TargetStatus) -> LocalDaemonEnvironmentStatus? {
+        guard target.kind.isLocalManagedDaemon else { return nil }
+        return localDaemonEnvironments[target.id] ?? daemonController.inspect(for: target.kind)
+    }
+
+    func localDaemonActionState(for target: TargetStatus) -> LocalDaemonActionState {
+        localDaemonStates[target.id] ?? .idle
+    }
+
+    func runLocalDaemonAction(_ action: LocalDaemonAction, for target: TargetStatus) {
+        guard target.kind.isLocalManagedDaemon else { return }
+        if case .running = localDaemonStates[target.id] { return }
+
+        localDaemonStates[target.id] = .running(action)
+        let controller = daemonController
+        let kind = target.kind
+        let targetId = target.id
+
+        Task { [weak self] in
+            do {
+                try await Task.detached(priority: .userInitiated) {
+                    try controller.run(action: action, for: kind)
+                }.value
+                guard let self else { return }
+                self.localDaemonStates[targetId] = .idle
+                self.localDaemonEnvironments[targetId] = controller.inspect(for: kind)
+                await self.poll()
+                if self.needsPostStartFollowUpPoll(for: targetId) {
+                    try? await Task.sleep(nanoseconds: 800_000_000)
+                    guard !Task.isCancelled else { return }
+                    await self.poll()
+                }
+            } catch {
+                guard let self else { return }
+                self.localDaemonStates[targetId] = .failed(error.localizedDescription)
+                self.localDaemonEnvironments[targetId] = controller.inspect(for: kind)
+            }
+        }
+    }
+
     func quit() {
         NSApplication.shared.terminate(nil)
+    }
+
+    private func needsPostStartFollowUpPoll(for targetId: String) -> Bool {
+        guard let target = snapshot?.targets.first(where: { $0.id == targetId }) else { return false }
+        switch target.result {
+        case .offline:
+            return true
+        case .online(let machines, _, _):
+            return machines.isEmpty
+        }
     }
 
     private func startPolling() {
@@ -264,6 +330,22 @@ final class MonitorViewModel: ObservableObject {
         guard requested == config else { return }
         snapshot = result
         now = Date()
+        reconcileLocalDaemonState(with: result)
+    }
+
+    private func reconcileLocalDaemonState(with snapshot: MonitorSnapshot) {
+        for target in snapshot.targets where target.kind.isLocalManagedDaemon {
+            switch target.result {
+            case .online:
+                if case .failed = localDaemonStates[target.id] {
+                    localDaemonStates[target.id] = .idle
+                }
+            case .offline(_, let reason):
+                if reason == .daemonNotRunning {
+                    localDaemonEnvironments[target.id] = daemonController.inspect(for: target.kind)
+                }
+            }
+        }
     }
 
     private static func readLoginItemEnabled() -> Bool {

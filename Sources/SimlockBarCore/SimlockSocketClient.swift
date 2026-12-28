@@ -11,6 +11,17 @@ public enum SimlockSocketError: Error, LocalizedError {
     case invalidFrame(String)
     case daemonError(code: String, message: String)
 
+    public var isDaemonNotRunning: Bool {
+        switch self {
+        case .socketNotFound:
+            return true
+        case .connectFailed(_, let err):
+            return err == ECONNREFUSED || err == ENOENT
+        default:
+            return false
+        }
+    }
+
     public var errorDescription: String? {
         switch self {
         case .socketNotFound(let path):
@@ -18,6 +29,9 @@ public enum SimlockSocketError: Error, LocalizedError {
         case .socketCreateFailed(let err):
             return L10n.format("error.socket.create_failed", err)
         case .connectFailed(let path, let err):
+            if err == ECONNREFUSED || err == ENOENT {
+                return L10n.string("error.socket.daemon_not_running")
+            }
             return L10n.format("error.socket.connect_failed", path, err)
         case .writeFailed(let err):
             return L10n.format("error.socket.write_failed", err)
